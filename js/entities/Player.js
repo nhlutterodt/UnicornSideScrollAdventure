@@ -7,6 +7,7 @@ import { logger, VerbosityLevel } from '../utils/Logger.js';
 import { SpriteRenderer } from '../core/SpriteRenderer.js';
 import { assetManager } from '../systems/AssetManager.js';
 import { InputBuffer } from '../systems/InputBuffer.js';
+import { AbilityInventory } from '../systems/AbilityInventory.js';
 
 /**
  * PLAYER.js
@@ -38,9 +39,8 @@ export class Player extends Entity {
         
         this.onGameOver = null; // Callback for Game class
 
-        // Power-up System
-        this.abilities = [];
-        this.currentAbilityIndex = -1;
+        // Power-up System (held abilities live in their own system)
+        this.abilityInventory = new AbilityInventory();
 
         // Health & Stats
         this.lives = 1;
@@ -65,7 +65,7 @@ export class Player extends Entity {
         this._platformSupport = null;
 
         // Update Abilities (Time-based constraints)
-        this.updateAbilities(dt);
+        this.abilityInventory.update(dt);
 
         // Update Item Timers
         if (this.invincibleTimer > 0) {
@@ -215,126 +215,46 @@ export class Player extends Entity {
         }
     }
 
-    // --- Ability System ---
+    // --- Physics Modifiers ---
 
     applyPhysicsModifier(modifier, duration) {
         this.physicsMod = { ...modifier };
         this.physicsModTimer = duration;
     }
 
-    addAbility(abilityData) {
-        // Check for existing ability of the same type to avoid "foolish" duplication
-        const existing = this.abilities.find(a => a.id === abilityData.id);
-        
-        if (existing) {
-            // Refresh time or uses on pickup (Standard game behavior)
-            if (abilityData.duration) existing.remainingTime = abilityData.duration;
-            if (abilityData.uses) existing.remainingUses = (existing.remainingUses || 0) + abilityData.uses;
-            return;
-        }
+    // --- Abilities (delegated to AbilityInventory) ---
 
-        const ability = {
-            ...abilityData,
-            remainingTime: abilityData.duration || (abilityData.duration === 0 ? 0 : null),
-            remainingUses: abilityData.uses || (abilityData.uses === 0 ? 0 : null),
-            cooldownTimer: 0
-        };
-        
-        this.abilities.push(ability);
-        
-        // Auto-select first ability if none selected
-        if (this.currentAbilityIndex === -1) {
-            this.currentAbilityIndex = 0;
-        }
+    /** Held abilities. Assignable for backward compatibility with test pages. */
+    get abilities() {
+        return this.abilityInventory.abilities;
     }
 
-    updateAbilities(dt) {
-        for (let i = this.abilities.length - 1; i >= 0; i--) {
-            const ability = this.abilities[i];
-            
-            // Update cooldowns
-            if (ability.cooldownTimer > 0) {
-                ability.cooldownTimer -= dt;
-            }
-
-            // Time-based depletion
-            if (ability.remainingTime !== null) {
-                ability.remainingTime -= dt;
-                if (ability.remainingTime <= 0) {
-                    this.removeAbility(i);
-                    continue;
-                }
-            }
-        }
+    set abilities(list) {
+        this.abilityInventory.abilities = list;
     }
 
-    removeAbility(index) {
-        this.abilities.splice(index, 1);
-        
-        // Adjust index
-        if (this.abilities.length === 0) {
-            this.currentAbilityIndex = -1;
-        } else if (this.currentAbilityIndex >= this.abilities.length) {
-            this.currentAbilityIndex = this.abilities.length - 1;
-        } else if (this.currentAbilityIndex === index) {
-            // If we removed the current one, stay on the same index but wrap if needed
-            if (this.currentAbilityIndex >= this.abilities.length) {
-                this.currentAbilityIndex = 0;
-            }
-        }
+    get currentAbilityIndex() {
+        return this.abilityInventory.currentIndex;
     }
 
-    cycleAbility(direction) {
-        if (this.abilities.length <= 1) return;
-        
-        this.currentAbilityIndex += direction;
-        
-        if (this.currentAbilityIndex >= this.abilities.length) {
-            this.currentAbilityIndex = 0;
-        } else if (this.currentAbilityIndex < 0) {
-            this.currentAbilityIndex = this.abilities.length - 1;
-        }
-    }
-
-    useAbility(effectSystem, context) {
-        if (this.currentAbilityIndex === -1) return;
-        
-        const ability = this.abilities[this.currentAbilityIndex];
-        
-        // Guard: Check cooldown before execution
-        if (ability.cooldownTimer > 0) return;
-
-        // Execute ability logic using the EffectSystem
-        if (effectSystem) {
-            if (ability.id.startsWith('lasers')) {
-                const color = ability.effectConfig?.color || ability.color || '#ff0000';
-                effectSystem.trigger('LASER', { source: this, color, duration: 0.2 });
-            } else if (ability.id === 'roar') {
-                const radius = ability.effectConfig?.radius || 300;
-                effectSystem.trigger('ROAR', { 
-                    x: this.x + this.width / 2, 
-                    y: this.y + this.height / 2,
-                    radius: radius,
-                    registry: context?.registry
-                });
-            }
-        }
-        
-        // Mark as used for cooldown tracking
-        ability.cooldownTimer = ability.cooldown || 0;
-
-        // Use-based depletion
-        if (ability.remainingUses !== null) {
-            ability.remainingUses--;
-            if (ability.remainingUses <= 0) {
-                this.removeAbility(this.currentAbilityIndex);
-            }
-        }
+    set currentAbilityIndex(index) {
+        this.abilityInventory.currentIndex = index;
     }
 
     get currentAbility() {
-        if (this.currentAbilityIndex === -1) return null;
-        return this.abilities[this.currentAbilityIndex];
+        return this.abilityInventory.current;
+    }
+
+    addAbility(abilityData) {
+        this.abilityInventory.add(abilityData);
+    }
+
+    cycleAbility(direction) {
+        this.abilityInventory.cycle(direction);
+    }
+
+    useAbility(effectSystem, context) {
+        this.abilityInventory.use(this, effectSystem, context);
     }
 
     /**
