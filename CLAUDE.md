@@ -69,7 +69,7 @@ Entities (`js/entities/`) are close to pure state containers. Business logic bel
 
 ### Data-driven configuration, with a real gap
 
-`js/Config.js` is both the static-constants table and the async JSON loader (`loadExternalConfig()`, called once from `main.js` before `new Game()`). Content lives in `js/config/{stages,items,abilities,patterns,effects}.json`, loaded with hardcoded `Config.FALLBACK` data used on fetch failure. **There is no per-field validation** — `Config._fetchConfig()` only checks that the top-level key exists and is non-empty; a stage missing `name` loads silently and fails wherever that field is later read. Schemas: [docs/config_json_schemas.md](docs/config_json_schemas.md).
+`js/Config.js` is the single `Config` entry point every page imports; it assembles focused modules under `js/config/`: `gameplay.js` (physics, progression, spawning, item/hazard tables), `engine.js` (feedback, particle/collision budgets, debug), `controls.js` (`Config.CONTROLS`), `content.js` (JSON paths + `FALLBACK`), `ConfigLoader.js` (async JSON loading behind `Config.loadExternalConfig()`, called once from `main.js` before `new Game()`) and `patternValidator.js`. Content lives in `js/config/{stages,items,abilities,patterns,effects}.json`, loaded with hardcoded `Config.FALLBACK` data used on fetch failure. **There is no per-field validation** — `fetchConfig()` in `js/config/ConfigLoader.js` only checks that the top-level key exists and is non-empty; a stage missing `name` loads silently and fails wherever that field is later read. Schemas: [docs/config_json_schemas.md](docs/config_json_schemas.md).
 
 ### Input forgiveness (`js/systems/InputBuffer.js`)
 
@@ -80,6 +80,8 @@ Entities (`js/entities/`) are close to pure state containers. Business logic bel
 Both the character customizer and level studio use a shared profile system with versioned, validated profiles. See `js/ProfileSchemas.js` for schema definitions, validation functions (`validateCharacterData`, `validateLevelData`), and profile wrapper utilities (`createProfile`, `unwrapProfileData`, `migrateCharacterProfile`).
 
 **Storage keys**: `characterProfiles`, `activeCharacterProfile`, `levelProfiles`, `activeLevelProfile`. Legacy keys `current_outfit` and `levelConfig` are still consumed as fallbacks.
+
+**Editor pages**: `js/profiles/` holds the shared workflow - `ProfileStore` (storage/normalization, no DOM), `ProfilePanel` (the name/dropdown/buttons widget) and `ProfileController` (save/save-as/load/delete/reset wiring). `Customizer.js` and `level-customize.js` only implement their editor (`getData`/`applyData`); the Level Studio SVG preview is `js/level-studio/LevelPreview.js`.
 
 **Consumption**: `PlayerFactory._loadActiveOutfit()` reads the active character profile with fallback chain. `LevelSystem._loadActiveLevelConfig()` reads the active level profile with fallback chain.
 
