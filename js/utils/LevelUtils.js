@@ -27,18 +27,8 @@ export class LevelUtils {
             random -= (item.weight || 10);
         }
         
-        // If it's an ability type, we might want to enrich it with ability details
-        const enrichedData = { ...itemData };
-        if (itemData.type === 'ability') {
-            const ability = Config.ABILITIES.find(a => a.id === itemData.abilityId);
-            if (ability) {
-                enrichedData.icon = ability.icon;
-                enrichedData.color = ability.color;
-                // We keep abilityId so the player knows which one to add
-            }
-        }
-        
-        return entityFactory.create('item', x, y, enrichedData);
+        // Ability items already carry their ability's icon/color (enriched at config load)
+        return entityFactory.create('item', x, y, { ...itemData });
     }
 
     /**

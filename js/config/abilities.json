@@ -4,6 +4,7 @@
   "abilities": [
     {
       "id": "lasers",
+      "effect": "LASER",
       "name": "Ruby Eye Lasers",
       "icon": "👁️",
       "color": "#ff0000",
@@ -18,6 +19,7 @@
     },
     {
       "id": "roar",
+      "effect": "ROAR",
       "name": "Sonic Roar",
       "icon": "🦁",
       "color": "#ffa500",

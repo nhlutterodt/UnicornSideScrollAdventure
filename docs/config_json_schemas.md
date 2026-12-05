@@ -291,6 +291,9 @@ Defines collectible items with their effects and spawn weights.
 - `weight` should be > 0 for items to spawn (0 = disabled)
 - Ability-type items must reference valid `abilityId` from abilities.json
 - Total weight affects spawn probability distribution
+- `physics` and `world` items must have a `modifier` object
+
+These rules are enforced at load by `js/config/contentValidator.js`: invalid items are dropped with a warning (falling back to `Config.FALLBACK.ITEMS` if none remain). Ability-type items are also enriched at load with their ability's `name`, `icon` and `color` (item-level values win).
 
 **Example:**
 ```json
@@ -350,6 +353,7 @@ Defines special ability power-ups with their effects and cooldowns.
 ```json
 {
   "id": "lasers",
+  "effect": "LASER",
   "name": "Ruby Eye Lasers",
   "icon": "👁️",
   "color": "#ff0000",
@@ -375,6 +379,7 @@ Defines special ability power-ups with their effects and cooldowns.
 | `duration` | number | ✅ | > 0 | How long ability lasts (seconds) |
 | `uses` | number/null | ✅ | >= 0 or null | Number of uses (null = unlimited) |
 | `cooldown` | number | ✅ | >= 0 | Cooldown between uses (seconds) |
+| `effect` | string | ❌ | registered effect name | What using the ability does, e.g. `"LASER"`, `"ROAR"`. Looked up in `js/systems/AbilityEffects.js`; abilities without it fall back to the legacy id mapping (`lasers*` → LASER, `roar` → ROAR) |
 | `effectConfig` | object | ✅ | - | Ability-specific configuration |
 
 **Effect Config (Varies by Ability):**

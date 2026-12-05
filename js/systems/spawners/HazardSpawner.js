@@ -137,15 +137,8 @@ export class HazardSpawner extends Spawner {
             } else if (type === 'item') {
                 const itemId = ent.itemId || 'extra_life';
                 const itemData = Config.ITEMS.find(i => i.id === itemId) || Config.FALLBACK.ITEMS[0];
-                const enrichedData = { ...itemData };
-                if (itemData.type === 'ability') {
-                    const ability = Config.ABILITIES.find(a => a.id === itemData.abilityId);
-                    if (ability) {
-                        enrichedData.icon = ability.icon;
-                        enrichedData.color = ability.color;
-                    }
-                }
-                entityFactory.create('item', x, y, enrichedData);
+                // Ability items already carry their ability's icon/color (enriched at config load)
+                entityFactory.create('item', x, y, { ...itemData });
                 context.emitTelemetry('item', x, y, 'pattern_item');
             } else {
                 // Instantiates a specific registered hazard (e.g. ice_spike, lava_geyser, neon_barrier, obstacle)
