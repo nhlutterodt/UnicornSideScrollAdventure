@@ -65,7 +65,7 @@ Collision uses bitflag layers/masks (`js/utils/PhysicsUtils.js`, `CollisionLayer
 
 ### Manager pattern - logic lives in systems, not entities
 
-Entities (`js/entities/`) are close to pure state containers. Business logic belongs in a system class under `js/systems/`, not in `Player.js`/`Game.js` (`AbilityManager` applying item effects instead of a switch statement in `Player` is the canonical example). Adding `if (item.type === x)` blocks to an entity is the anti-pattern to avoid.
+Entities (`js/entities/`) are close to pure state containers. Business logic belongs in a system class under `js/systems/`, not in `Player.js`/`Game.js` (`AbilityManager` applying item effects instead of a switch statement in `Player` is the canonical example). Adding `if (item.type === x)` blocks to an entity is the anti-pattern to avoid. Likewise, the abilities a player holds (pickup/refresh, selection cycling, cooldowns, depletion, firing effects) live in `js/systems/AbilityInventory.js`; `Player` owns one as `player.abilityInventory` and only keeps thin delegating methods (`addAbility`, `useAbility`, `cycleAbility`, `abilities`, `currentAbilityIndex`, `currentAbility`).
 
 ### Data-driven configuration, with a real gap
 
