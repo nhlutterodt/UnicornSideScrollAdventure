@@ -82,3 +82,26 @@ describe('AbilityInventory', () => {
         expect(effects.trigger).toHaveBeenCalledWith('LASER', { source: user, color: '#f00', duration: 0.2 });
     });
 });
+
+describe('ability effects are data-driven', () => {
+    test('an ability with an explicit effect uses it regardless of id', async () => {
+        const { registerAbilityEffect } = await import('./AbilityEffects.js');
+        const custom = jest.fn();
+        registerAbilityEffect('TEST_SHOCKWAVE', custom);
+        const inv = new AbilityInventory();
+        const effects = { trigger: jest.fn() };
+        inv.add({ id: 'thunder', effect: 'TEST_SHOCKWAVE', uses: 1, cooldown: 0 });
+        inv.use(user, effects, { registry: 'r' });
+        expect(custom).toHaveBeenCalledWith(expect.objectContaining({ id: 'thunder' }), user, effects, { registry: 'r' });
+        expect(effects.trigger).not.toHaveBeenCalled();
+    });
+
+    test('an ability with an unknown effect still spends its use without throwing', () => {
+        const inv = new AbilityInventory();
+        const effects = { trigger: jest.fn() };
+        inv.add({ id: 'dud', effect: 'NOPE', uses: 1, cooldown: 0 });
+        expect(() => inv.use(user, effects)).not.toThrow();
+        expect(effects.trigger).not.toHaveBeenCalled();
+        expect(inv.isEmpty).toBe(true);
+    });
+});

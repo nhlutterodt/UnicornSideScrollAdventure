@@ -1,8 +1,10 @@
+import { triggerAbilityEffect } from './AbilityEffects.js';
+
 /**
  * AbilityInventory.js
  * The abilities a character currently holds: pickup (with refresh on
  * duplicates), selection/cycling, cooldowns, time- and use-based depletion,
- * and firing the selected ability through the EffectSystem.
+ * and firing the selected ability (its effect is looked up in AbilityEffects.js).
  *
  * Owned by Player (`player.abilityInventory`); Player keeps thin delegating
  * methods so callers (GameInputHandler, AbilityManager, UIManager, test pages)
@@ -132,27 +134,5 @@ export class AbilityInventory {
                 this.remove(this.currentIndex);
             }
         }
-    }
-}
-
-/**
- * Maps an ability to the visual/gameplay effect it triggers.
- * @param {Object} ability
- * @param {Object} user - Entity using the ability
- * @param {Object} effectSystem
- * @param {Object} [context]
- */
-export function triggerAbilityEffect(ability, user, effectSystem, context) {
-    if (ability.id.startsWith('lasers')) {
-        const color = ability.effectConfig?.color || ability.color || '#ff0000';
-        effectSystem.trigger('LASER', { source: user, color, duration: 0.2 });
-    } else if (ability.id === 'roar') {
-        const radius = ability.effectConfig?.radius || 300;
-        effectSystem.trigger('ROAR', {
-            x: user.x + user.width / 2,
-            y: user.y + user.height / 2,
-            radius: radius,
-            registry: context?.registry
-        });
     }
 }

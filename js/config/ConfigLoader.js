@@ -2,6 +2,7 @@ import { logger } from '../utils/Logger.js';
 import { eventManager } from '../systems/EventManager.js';
 import { ErrorHandler } from '../utils/ErrorHandler.js';
 import { validatePatterns } from './patternValidator.js';
+import { validateAbilities, validateItems } from './contentValidator.js';
 
 /**
  * config/ConfigLoader.js
@@ -71,6 +72,14 @@ export async function loadExternalConfig(target) {
             EFFECTS: await fetchConfig(target, 'EFFECTS', false),
             PATTERNS: await fetchConfig(target, 'PATTERNS', false)
         };
+
+        // Items reference abilities, so validate abilities first
+        loaded.ABILITIES = validateAbilities(loaded.ABILITIES);
+        const items = validateItems(loaded.ITEMS, loaded.ABILITIES, target.ITEM_TYPES);
+        if (items.length === 0) {
+            logger.warn('Config', 'No valid items after validation, using fallback');
+        }
+        loaded.ITEMS = items.length > 0 ? items : target.FALLBACK.ITEMS;
 
         // Merge loaded data into Config object
         Object.assign(target, loaded);

@@ -63,13 +63,20 @@ Collision uses bitflag layers/masks (`js/utils/PhysicsUtils.js`, `CollisionLayer
 
 `js/systems/EventManager.js` exports a singleton `eventManager` used pervasively for cross-system signaling instead of direct method calls: `ITEM_PICKED_UP`, `SCORE_CHANGED`, `HIGH_SCORE_CHANGED`, `STAGE_CHANGED`, `LEVEL_UP`, `ABILITY_APPLIED`, `VIEWPORT_RESIZED`, `LIFE_CHANGED`, `CONFIG_LOADED`, `SAFE_START_TICK`, `SAFE_START_END`. When tracing "what happens when X," search for an `eventManager.on(...)` subscription before assuming a direct call exists. Notably, `Item`/`Player` never call `AbilityManager` directly on pickup — they emit `ITEM_PICKED_UP` and `AbilityManager.init()` subscribes to it.
 
+### Power-ups and pickups - extension points
+
+- **New pickup type**: `AbilityManager.registerItemHandler(type, fn)` (`js/systems/AbilityManager.js`); also add the type to `Config.ITEM_TYPES` so the load-time validator accepts it.
+- **New ability behavior**: `registerAbilityEffect(name, fn)` in `js/systems/AbilityEffects.js`, then set `"effect": "<name>"` on the ability in `abilities.json`.
+- **Timed world effects** (e.g. the Time Clock's slow motion) run on `AbilityManager.timedEffects` (`js/systems/TimedEffects.js`), ticked with gameplay dt (unscaled by the loop's time scale), so they freeze during hit-stop/game over and are cleared on restart. Don't use `setTimeout` for gameplay timers.
+- `items.json`/`abilities.json` are validated at load by `js/config/contentValidator.js` (unknown types, dangling `abilityId`, missing `modifier`, duplicate ids are dropped), which also copies an ability's name/icon/color onto its item.
+
 ### Manager pattern - logic lives in systems, not entities
 
 Entities (`js/entities/`) are close to pure state containers. Business logic belongs in a system class under `js/systems/`, not in `Player.js`/`Game.js` (`AbilityManager` applying item effects instead of a switch statement in `Player` is the canonical example). Adding `if (item.type === x)` blocks to an entity is the anti-pattern to avoid. Likewise, the abilities a player holds (pickup/refresh, selection cycling, cooldowns, depletion, firing effects) live in `js/systems/AbilityInventory.js`; `Player` owns one as `player.abilityInventory` and only keeps thin delegating methods (`addAbility`, `useAbility`, `cycleAbility`, `abilities`, `currentAbilityIndex`, `currentAbility`).
 
 ### Data-driven configuration, with a real gap
 
-`js/Config.js` is the single `Config` entry point every page imports; it assembles focused modules under `js/config/`: `gameplay.js` (physics, progression, spawning, item/hazard tables), `engine.js` (feedback, particle/collision budgets, debug), `controls.js` (`Config.CONTROLS`), `content.js` (JSON paths + `FALLBACK`), `ConfigLoader.js` (async JSON loading behind `Config.loadExternalConfig()`, called once from `main.js` before `new Game()`) and `patternValidator.js`. Content lives in `js/config/{stages,items,abilities,patterns,effects}.json`, loaded with hardcoded `Config.FALLBACK` data used on fetch failure. **There is no per-field validation** — `fetchConfig()` in `js/config/ConfigLoader.js` only checks that the top-level key exists and is non-empty; a stage missing `name` loads silently and fails wherever that field is later read. Schemas: [docs/config_json_schemas.md](docs/config_json_schemas.md).
+`js/Config.js` is the single `Config` entry point every page imports; it assembles focused modules under `js/config/`: `gameplay.js` (physics, progression, spawning, item/hazard tables), `engine.js` (feedback, particle/collision budgets, debug), `controls.js` (`Config.CONTROLS`), `content.js` (JSON paths + `FALLBACK`), `ConfigLoader.js` (async JSON loading behind `Config.loadExternalConfig()`, called once from `main.js` before `new Game()`) and `patternValidator.js`. Content lives in `js/config/{stages,items,abilities,patterns,effects}.json`, loaded with hardcoded `Config.FALLBACK` data used on fetch failure. **Stages have no per-field validation** (items, abilities and patterns do) — for stages, `fetchConfig()` in `js/config/ConfigLoader.js` only checks that the top-level key exists and is non-empty, so a stage missing `name` loads silently and fails wherever that field is later read. Schemas: [docs/config_json_schemas.md](docs/config_json_schemas.md).
 
 ### Input forgiveness (`js/systems/InputBuffer.js`)
 

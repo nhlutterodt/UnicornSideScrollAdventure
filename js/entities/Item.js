@@ -114,13 +114,8 @@ export class Item extends Entity {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         
-        // Resolve icon - if it's an ability type, it might need to look up ability icon
-        let icon = this.itemData.icon || '✨';
-        if (this.itemData.type === 'ability' && !this.itemData.icon) {
-            // This is a bit coupled, but standard for this project's structure
-            // In a larger project, a Registry of Icons might be better
-            // We'll leave it as is or handle it in Game.js / LevelUtils.js before spawning
-        }
+        // Ability items get their ability's icon at config load (contentValidator.js)
+        const icon = this.itemData.icon || '✨';
 
         ctx.fillText(icon, this.x + this.width / 2, visualY + this.height / 2);
         
