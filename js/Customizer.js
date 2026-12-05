@@ -105,6 +105,10 @@ export class Customizer {
             }
             if (trail) {
                 this.updateState('trail', trail);
+            }
+
+            // Auto-save any accessory or trail change to the active profile
+            if (accessory || trail) {
                 this.profiles.saveActive();
             }
         });
