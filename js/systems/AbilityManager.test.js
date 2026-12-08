@@ -66,3 +66,51 @@ describe('AbilityManager', () => {
         expect(handler.mock.contexts[0]).toBe(manager);
     });
 });
+
+describe('AbilityManager timed power-ups', () => {
+    function makePlayer() {
+        return {
+            lives: 1,
+            invincibleTimer: 0,
+            invincibilitySource: null,
+            mods: [],
+            physicsModifiers: { list: () => [] },
+            applyPhysicsModifier(modifier, duration, sourceId, meta) { this.mods.push({ modifier, duration, sourceId, meta }); }
+        };
+    }
+
+    test('physics items pass their id and HUD info so different items stack', () => {
+        const manager = new AbilityManager(makeGame());
+        const player = makePlayer();
+        manager.apply(player, { id: 'gravity_feather', type: 'physics', icon: '🪶', name: 'Light Feather', duration: 8, modifier: { gravityMultiplier: 0.5 } });
+        expect(player.mods[0]).toEqual({ modifier: { gravityMultiplier: 0.5 }, duration: 8, sourceId: 'gravity_feather', meta: { icon: '🪶', name: 'Light Feather' } });
+    });
+
+    test('invincibility records its item; a shorter pickup does not cut a longer one', () => {
+        const manager = new AbilityManager(makeGame());
+        const player = makePlayer();
+        manager.apply(player, { id: 'invincibility_star', type: 'invincibility', icon: '⭐', name: 'Magic Star', duration: 5 });
+        expect(player.invincibleTimer).toBe(5);
+        expect(player.invincibilitySource).toMatchObject({ id: 'invincibility_star', icon: '⭐', duration: 5 });
+        player.invincibleTimer = 4;
+        manager.apply(player, { id: 'short_star', type: 'invincibility', duration: 2 });
+        expect(player.invincibleTimer).toBe(4);
+        expect(player.invincibilitySource.id).toBe('invincibility_star');
+    });
+
+    test('getActiveEffects lists item invincibility, physics modifiers and slow motion, not the post-hit grace', () => {
+        const manager = new AbilityManager(makeGame());
+        const player = makePlayer();
+        player.invincibleTimer = 1.5; // grace period after a hit: no source
+        player.physicsModifiers = { list: () => [{ key: 'gravity_feather', remaining: 3, duration: 8, data: { icon: '🪶', name: 'Light Feather' } }] };
+        manager.apply(player, { id: 'chronos_clock', type: 'world', icon: '⏳', name: 'Time Clock', duration: 5, modifier: { timeScale: 0.5 } });
+
+        expect(manager.getActiveEffects(player)).toEqual([
+            { key: 'gravity_feather', icon: '🪶', name: 'Light Feather', remaining: 3, duration: 8 },
+            { key: 'timeScale', icon: '⏳', name: 'Time Clock', remaining: 5, duration: 5 }
+        ]);
+
+        manager.apply(player, { id: 'invincibility_star', type: 'invincibility', icon: '⭐', name: 'Magic Star', duration: 5 });
+        expect(manager.getActiveEffects(player)[0]).toMatchObject({ key: 'invincibility_star', icon: '⭐', remaining: 5 });
+    });
+});

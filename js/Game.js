@@ -188,6 +188,7 @@ export class Game {
         
         // Bind player to systems
         this.ui.setPlayer(this.player);
+        this.ui.clearActiveEffects();
         this.ui.updateStats(this.scoreManager.getScore());
         this.inputHandler.bindGameCommands(this.player, this.particles, this.effects, this.ui);
         this.controlsBar.sync();
@@ -281,6 +282,7 @@ export class Game {
 
         this.level.update(gameplayDt);
         this.abilities.update(gameplayDt);
+        this.ui.updateActiveEffects(this.abilities.getActiveEffects(this.player));
         this.gameSpeed = this.level.gameSpeed;
 
         const context = {
