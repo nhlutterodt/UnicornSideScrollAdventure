@@ -85,6 +85,31 @@ export class AbilityManager {
         this.timedEffects.update(dt / scale);
     }
 
+    /**
+     * Every timed power-up currently running, for the HUD: the player's
+     * physics modifiers and item invincibility, plus world effects.
+     * @param {Object|null} player
+     * @returns {Array<{key: string, icon: string, name: string, remaining: number, duration: number}>}
+     */
+    getActiveEffects(player) {
+        const effects = [];
+        if (player) {
+            if (player.invincibilitySource && player.invincibleTimer > 0) {
+                const src = player.invincibilitySource;
+                effects.push({ key: src.id, icon: src.icon, name: src.name, remaining: player.invincibleTimer, duration: src.duration });
+            }
+            if (player.physicsModifiers) {
+                for (const e of player.physicsModifiers.list()) {
+                    effects.push({ key: e.key, icon: e.data.icon, name: e.data.name, remaining: e.remaining, duration: e.duration });
+                }
+            }
+        }
+        for (const e of this.timedEffects.list()) {
+            effects.push({ key: e.key, icon: e.data?.icon, name: e.data?.name, remaining: e.remaining, duration: e.duration });
+        }
+        return effects.map(e => ({ ...e, icon: e.icon || '✨', name: e.name || e.key }));
+    }
+
     reset() {
         this.timedEffects.clear();
         if (this.game && this.game.loop) {
@@ -97,8 +122,9 @@ export class AbilityManager {
      * seconds of play. A new call replaces any running slow-motion timer.
      * @param {number} scale
      * @param {number} [duration=0] - Seconds; 0 means no automatic revert
+     * @param {Object} [meta] - HUD display info ({ icon, name })
      */
-    setTimeScale(scale, duration = 0) {
+    setTimeScale(scale, duration = 0, meta = {}) {
         if (!this.game || !this.game.loop) return;
 
         this.timedEffects.cancel('timeScale');
@@ -107,7 +133,7 @@ export class AbilityManager {
 
         if (duration > 0) {
             this.timedEffects.start('timeScale', duration, {
-                data: { scale },
+                data: { scale, ...meta },
                 onExpire: () => {
                     this.game.loop.setTimeScale(1.0);
                     logger.info('AbilityManager', 'Global Time Scale reset to 1.0');
@@ -138,16 +164,26 @@ AbilityManager.registerItemHandler(Config.ITEM_TYPES.LIFE, function (target, ite
 
 AbilityManager.registerItemHandler(Config.ITEM_TYPES.INVINCIBILITY, function (target, itemData) {
     if (typeof target.invincibleTimer !== 'number') return;
-    target.invincibleTimer = Math.max(target.invincibleTimer, itemData.duration || 5);
+    const duration = itemData.duration || 5;
+    if (duration >= target.invincibleTimer) {
+        target.invincibleTimer = duration;
+        target.invincibilitySource = { id: itemData.id, icon: itemData.icon, name: itemData.name, duration };
+    }
 });
 
 AbilityManager.registerItemHandler(Config.ITEM_TYPES.PHYSICS, function (target, itemData) {
     if (!target.applyPhysicsModifier || !itemData.modifier) return;
-    target.applyPhysicsModifier(itemData.modifier, itemData.duration || 5);
+    target.applyPhysicsModifier(itemData.modifier, itemData.duration || 5, itemData.id, {
+        icon: itemData.icon,
+        name: itemData.name
+    });
 });
 
 AbilityManager.registerItemHandler(Config.ITEM_TYPES.WORLD, function (target, itemData) {
     if (itemData.modifier?.timeScale) {
-        this.setTimeScale(itemData.modifier.timeScale, itemData.duration || 5);
+        this.setTimeScale(itemData.modifier.timeScale, itemData.duration || 5, {
+            icon: itemData.icon,
+            name: itemData.name
+        });
     }
 });

@@ -44,6 +44,10 @@ export class UIManager {
         this.abilityInventoryElement = Dom.get('abilityInventory');
         this.abilityHintElement = Dom.get('abilityHint');
         this.safeStartElement = Dom.get('safeStartCountdown');
+        this.activeEffectsElement = Dom.get('activeEffects', true);
+
+        // key -> { chip, label, lastSeconds } for the active-effects HUD
+        this._effectChips = new Map();
 
         // Player reference for ability UI
         this.player = player;
@@ -51,7 +55,7 @@ export class UIManager {
         // Setup event listeners
         this.setupEventListeners();
 
-        logger.info('UIManager', 'Initialized with 8 DOM elements');
+        logger.info('UIManager', 'Initialized with 9 DOM elements');
     }
 
     /**
@@ -237,6 +241,70 @@ export class UIManager {
         card.appendChild(info);
         
         return card;
+    }
+
+    /**
+     * Render the active timed power-ups (icon, seconds left, draining bar).
+     * Called every frame; chips are created/removed only when the set of
+     * effects changes, and text only when the whole-second value changes.
+     * @param {Array<{key: string, icon: string, name: string, remaining: number, duration: number}>} effects
+     */
+    updateActiveEffects(effects) {
+        if (!this.activeEffectsElement) return;
+
+        const seen = new Set();
+        for (const effect of effects) {
+            seen.add(effect.key);
+            let entry = this._effectChips.get(effect.key);
+            if (!entry) {
+                entry = this._createEffectChip(effect);
+                this._effectChips.set(effect.key, entry);
+                this.activeEffectsElement.appendChild(entry.chip);
+            }
+
+            const seconds = Math.max(0, Math.ceil(effect.remaining));
+            if (seconds !== entry.lastSeconds) {
+                entry.lastSeconds = seconds;
+                entry.label.textContent = `${seconds}s`;
+                entry.chip.setAttribute('aria-label', `${effect.name}: ${seconds} ${seconds === 1 ? 'second' : 'seconds'} left`);
+                Dom.toggleClass(entry.chip, 'is-ending', seconds <= 2);
+            }
+
+            const progress = effect.duration > 0 ? Math.min(1, Math.max(0, effect.remaining / effect.duration)) : 0;
+            entry.chip.style.setProperty('--effect-progress', progress.toFixed(3));
+        }
+
+        for (const [key, entry] of this._effectChips) {
+            if (!seen.has(key)) {
+                entry.chip.remove();
+                this._effectChips.delete(key);
+            }
+        }
+    }
+
+    /** Remove every active-effect chip. */
+    clearActiveEffects() {
+        this.updateActiveEffects([]);
+    }
+
+    /**
+     * @private
+     * @returns {{chip: HTMLElement, label: HTMLElement, lastSeconds: number|null}}
+     */
+    _createEffectChip(effect) {
+        const chip = Dom.create('li', 'effect-chip');
+        chip.title = effect.name;
+
+        const icon = Dom.create('span', 'effect-chip-icon');
+        icon.textContent = effect.icon;
+        icon.setAttribute('aria-hidden', 'true');
+
+        const label = Dom.create('span', 'effect-chip-time');
+        const bar = Dom.create('span', 'effect-chip-bar');
+        bar.setAttribute('aria-hidden', 'true');
+
+        chip.append(icon, label, bar);
+        return { chip, label, lastSeconds: null };
     }
 
     /**

@@ -8,6 +8,7 @@ import { SpriteRenderer } from '../core/SpriteRenderer.js';
 import { assetManager } from '../systems/AssetManager.js';
 import { InputBuffer } from '../systems/InputBuffer.js';
 import { AbilityInventory } from '../systems/AbilityInventory.js';
+import { PhysicsModifiers } from '../systems/PhysicsModifiers.js';
 
 /**
  * PLAYER.js
@@ -45,10 +46,10 @@ export class Player extends Entity {
         // Health & Stats
         this.lives = 1;
         this.invincibleTimer = 0;
-        
-        // Physics Modifiers
-        this.physicsMod = { gravityMultiplier: 1, jumpMultiplier: 1 };
-        this.physicsModTimer = 0;
+        this.invincibilitySource = null; // Item that granted invincibility (null for the post-hit grace period)
+
+        // Physics Modifiers (stacking, timed - see PhysicsModifiers.js)
+        this.physicsModifiers = new PhysicsModifiers();
 
         // Animation System
         this.sprite = new SpriteRenderer('player_sprite', 50, 50, {
@@ -70,14 +71,10 @@ export class Player extends Entity {
         // Update Item Timers
         if (this.invincibleTimer > 0) {
             this.invincibleTimer -= dt;
+            if (this.invincibleTimer <= 0) this.invincibilitySource = null;
         }
 
-        if (this.physicsModTimer > 0) {
-            this.physicsModTimer -= dt;
-            if (this.physicsModTimer <= 0) {
-                this.physicsMod = { gravityMultiplier: 1, jumpMultiplier: 1 };
-            }
-        }
+        this.physicsModifiers.update(dt);
         
         const oldY = this.y;
         
@@ -217,9 +214,25 @@ export class Player extends Entity {
 
     // --- Physics Modifiers ---
 
-    applyPhysicsModifier(modifier, duration) {
-        this.physicsMod = { ...modifier };
-        this.physicsModTimer = duration;
+    /** Combined effect of all active physics modifiers. */
+    get physicsMod() {
+        return this.physicsModifiers.combined;
+    }
+
+    /**
+     * Add (or refresh) a timed physics modifier. Different sources stack.
+     * @param {Object} modifier - { gravityMultiplier?, jumpMultiplier? }
+     * @param {number} duration - Seconds
+     * @param {string} [sourceId='physics'] - Source id (item id); same id refreshes
+     * @param {Object} [meta] - HUD display info ({ icon, name })
+     */
+    applyPhysicsModifier(modifier, duration, sourceId = 'physics', meta = {}) {
+        this.physicsModifiers.add(sourceId, modifier, duration, meta);
+    }
+
+    /** Remove every physics modifier. */
+    clearPhysicsModifiers() {
+        this.physicsModifiers.clear();
     }
 
     // --- Abilities (delegated to AbilityInventory) ---

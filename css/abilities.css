@@ -53,3 +53,86 @@
     pointer-events: none;
     z-index: 5;
 }
+
+/* Active timed power-ups (physics, invincibility, slow motion) - top center */
+.active-effects {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    pointer-events: none;
+    z-index: 5;
+}
+
+.effect-chip {
+    --effect-progress: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 56px;
+    padding: 4px 8px 7px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.85);
+    border: 2px solid #ddd;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: bold;
+    color: #333;
+}
+
+.effect-chip.is-ending {
+    border-color: var(--primary-pink);
+}
+
+.effect-chip-icon {
+    font-size: 18px;
+    line-height: 1;
+}
+
+/* Draining bar: width follows --effect-progress (1 = full, 0 = expired) */
+.effect-chip-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 100%;
+    background: var(--primary-pink);
+    transform-origin: left center;
+    transform: scaleX(var(--effect-progress));
+}
+
+/* Narrow screens: the centered strip would cover the score, so stack the
+   chips compactly down the top-right corner and move the keyboard hint
+   under the ability cards. */
+@media (max-width: 600px) {
+    .active-effects {
+        left: auto;
+        right: 12px;
+        transform: none;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+    }
+
+    .effect-chip {
+        min-width: 0;
+        padding: 2px 6px 5px;
+        font-size: 11px;
+    }
+
+    .effect-chip-icon {
+        font-size: 14px;
+    }
+
+    .ability-hint {
+        top: 130px;
+        left: 20px;
+        right: auto;
+    }
+}

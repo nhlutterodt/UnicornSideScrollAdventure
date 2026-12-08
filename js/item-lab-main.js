@@ -62,8 +62,8 @@ class ItemLab {
         document.getElementById('resetPlayer').onclick = () => {
             this.player.lives = 1;
             this.player.invincibleTimer = 0;
-            this.player.physicsMod = { gravityMultiplier: 1, jumpMultiplier: 1 };
-            this.player.physicsModTimer = 0;
+            this.player.invincibilitySource = null;
+            this.player.clearPhysicsModifiers();
             this.player.abilities = [];
             this.player.currentAbilityIndex = -1;
         };
