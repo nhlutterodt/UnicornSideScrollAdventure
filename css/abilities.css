@@ -1,13 +1,17 @@
 /* abilities.css */
 
+/* Ability cards and their hint flow in the top-left HUD column
+   (.stats-container) under score and lives, so they can never cover them. */
 .ability-inventory {
-    position: absolute;
-    top: 60px;
-    left: 20px;
     display: flex;
     gap: 10px;
     pointer-events: none;
-    z-index: 5;
+}
+
+/* The active card is scaled up 1.1x; leave room so it doesn't touch lives. */
+.ability-inventory:not(:empty) {
+    margin-top: 6px;
+    margin-left: 4px;
 }
 
 .ability-card {
@@ -41,9 +45,8 @@
 
 /* Persistent control hint - shown once the player has at least one ability */
 .ability-hint {
-    position: absolute;
-    top: 60px;
-    right: 20px;
+    align-self: flex-start;
+    margin-top: 6px;
     background: rgba(255, 255, 255, 0.8);
     border-radius: 8px;
     padding: 6px 10px;
@@ -51,7 +54,6 @@
     font-weight: bold;
     color: #444;
     pointer-events: none;
-    z-index: 5;
 }
 
 /* Active timed power-ups (physics, invincibility, slow motion) - top center */
@@ -108,8 +110,7 @@
 }
 
 /* Narrow screens: the centered strip would cover the score, so stack the
-   chips compactly down the top-right corner and move the keyboard hint
-   under the ability cards. */
+   chips compactly down the top-right corner. */
 @media (max-width: 600px) {
     .active-effects {
         left: auto;
@@ -128,11 +129,5 @@
 
     .effect-chip-icon {
         font-size: 14px;
-    }
-
-    .ability-hint {
-        top: 130px;
-        left: 20px;
-        right: auto;
     }
 }
