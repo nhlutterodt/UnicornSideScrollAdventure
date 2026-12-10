@@ -8,6 +8,7 @@ import { CloudSpawner } from './spawners/CloudSpawner.js';
 import { ItemSpawner } from './spawners/ItemSpawner.js';
 import { PlatformSpawner } from './spawners/PlatformSpawner.js';
 import { HazardSpawner } from './spawners/HazardSpawner.js';
+import { TrackSpawner } from './spawners/TrackSpawner.js';
 
 /**
  * SpawnManager - Centralized entity spawning coordinator.
@@ -22,7 +23,10 @@ export class SpawnManager {
         this.lastEntityBudgetWarningTime = -999;
 
         // Register modular spawner subsystems
+        // 'track' plays procedural/custom level segments by distance; the
+        // classic timer spawners below fill in whatever the track does not own.
         this.spawners = new Map([
+            ['track', new TrackSpawner()],
             ['hazard', new HazardSpawner()],
             ['platform', new PlatformSpawner()],
             ['cloud', new CloudSpawner()],
@@ -76,6 +80,8 @@ export class SpawnManager {
             particles,
             isSafeStart,
             spawnSettings,
+            // Seeded per-run random streams (see level/SeededRandom.js); absent = Math.random
+            rng: level.run?.streams || null,
             emitTelemetry: (type, x, y, reason) => this._emitSpawnTelemetry(type, x, y, level, reason)
         };
 

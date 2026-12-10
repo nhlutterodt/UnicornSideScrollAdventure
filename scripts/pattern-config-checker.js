@@ -5,6 +5,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { PLACEABLE_TYPES } from '../js/level/LevelEntities.js';
 
 function readJson(filePath) {
     const content = fs.readFileSync(filePath, 'utf8');
@@ -47,10 +48,7 @@ function validatePatterns(patterns, sourceLabel) {
                 return;
             }
 
-            const allowedTypes = [
-                'hazard', 'platform', 'crumbling_platform', 'jump_pad', 'item',
-                'obstacle', 'ice_spike', 'lava_geyser', 'neon_barrier'
-            ];
+            const allowedTypes = PLACEABLE_TYPES;
             if (!allowedTypes.includes(entity.type)) {
                 errors.push(`${entityPath}.type must be one of: ${allowedTypes.join(', ')}`);
             }

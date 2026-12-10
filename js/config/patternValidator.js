@@ -1,4 +1,5 @@
 import { logger } from '../utils/Logger.js';
+import { normalizePlacement } from '../level/LevelEntities.js';
 
 /**
  * config/patternValidator.js
@@ -7,47 +8,19 @@ import { logger } from '../utils/Logger.js';
  */
 
 /**
- * Validates and normalizes a single pattern entity object.
+ * Validates and normalizes a single pattern entity object. The accepted types
+ * and fields come from level/LevelEntities.js, shared with custom levels.
  * @param {Object} entity
  * @param {string} patternName
  * @param {number} index
  * @returns {Object|null} Normalized entity, or null if rejected
  */
 export function validatePatternEntity(entity, patternName, index) {
-    if (!entity || typeof entity !== 'object' || Array.isArray(entity)) {
-        logger.warn('Config', `Pattern "${patternName}" entity[${index}] rejected: expected object`);
-        return null;
+    const { value, error } = normalizePlacement(entity);
+    if (!value) {
+        logger.warn('Config', `Pattern "${patternName}" entity[${index}] rejected: ${error}`);
     }
-
-    if (entity.type !== 'hazard' && entity.type !== 'platform') {
-        logger.warn('Config', `Pattern "${patternName}" entity[${index}] rejected: invalid type "${entity.type}"`);
-        return null;
-    }
-
-    if (!Number.isFinite(entity.dx)) {
-        logger.warn('Config', `Pattern "${patternName}" entity[${index}] rejected: dx must be a finite number`);
-        return null;
-    }
-
-    const normalized = {
-        type: entity.type,
-        dx: entity.dx
-    };
-
-    if (Number.isFinite(entity.dy)) {
-        normalized.dy = entity.dy;
-    }
-
-    if (entity.type === 'platform') {
-        if (Number.isFinite(entity.width) && entity.width > 0) {
-            normalized.width = entity.width;
-        }
-        if (Number.isFinite(entity.height) && entity.height > 0) {
-            normalized.height = entity.height;
-        }
-    }
-
-    return normalized;
+    return value;
 }
 
 /**

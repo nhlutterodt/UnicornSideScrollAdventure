@@ -16,6 +16,7 @@
     <main class="studio-container" id="studioContainer">
         <!-- Back Button -->
         <a href="index.html" class="exit-link">&larr; Exit Studio</a>
+        <a href="play.html" class="play-link">Play this level &rarr;</a>
 
         <!-- Preview Section -->
         <section class="preview-section">
@@ -60,6 +61,13 @@
                         <circle cx="20" cy="20" r="15" fill="gold" />
                     </g>
                 </svg>
+            </div>
+
+            <!-- Level track minimap (procedural/custom layouts) -->
+            <div class="track-preview">
+                <h2 class="track-preview-title" id="trackPreviewTitle">LEVEL TRACK</h2>
+                <svg id="trackPreview" class="track-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="trackPreviewTitle trackPreviewNote"></svg>
+                <p class="track-preview-note" id="trackPreviewNote"></p>
             </div>
         </section>
 
@@ -140,6 +148,80 @@
                         <span class="acc-icon">🐉</span>
                         <span class="acc-name">Dragons</span>
                     </div>
+                </div>
+            </div>
+
+            <!-- Level Design: layout mode, seed, generator and custom segments -->
+            <div class="control-group">
+                <span class="control-label" id="layoutModeLabel">Level Layout</span>
+                <div class="layout-mode-grid" role="group" aria-labelledby="layoutModeLabel">
+                    <button type="button" class="layout-mode" data-mode="endless" aria-pressed="true">
+                        <span class="acc-icon" aria-hidden="true">♾️</span>
+                        <span class="acc-name">Endless</span>
+                    </button>
+                    <button type="button" class="layout-mode" data-mode="procedural" aria-pressed="false">
+                        <span class="acc-icon" aria-hidden="true">🎲</span>
+                        <span class="acc-name">Procedural</span>
+                    </button>
+                    <button type="button" class="layout-mode" data-mode="custom" aria-pressed="false">
+                        <span class="acc-icon" aria-hidden="true">✏️</span>
+                        <span class="acc-name">Custom</span>
+                    </button>
+                </div>
+                <p class="layout-hint" id="layoutHint"></p>
+            </div>
+
+            <div class="control-group">
+                <label class="control-label" for="seedInput">Seed</label>
+                <div class="layout-row">
+                    <input type="text" id="seedInput" class="layout-input" placeholder="Random each run" title="A number or any word. The same seed always builds the same level." aria-describedby="layoutHint">
+                    <button type="button" class="layout-btn" id="newSeedBtn">🎲 New</button>
+                    <button type="button" class="layout-btn" id="clearSeedBtn">Clear</button>
+                </div>
+            </div>
+
+            <div class="control-group is-hidden" id="proceduralPanel">
+                <span class="control-label">Generator</span>
+                <div class="layout-slider">
+                    <label for="densityInput">Density</label>
+                    <input type="range" id="densityInput" step="0.1" data-generator-field="density">
+                    <output for="densityInput"></output>
+                </div>
+                <div class="layout-slider">
+                    <label for="patternChanceInput">Pattern chance</label>
+                    <input type="range" id="patternChanceInput" step="0.05" data-generator-field="patternChance">
+                    <output for="patternChanceInput"></output>
+                </div>
+                <div class="layout-slider">
+                    <label for="platformChanceInput">Platforms</label>
+                    <input type="range" id="platformChanceInput" step="0.05" data-generator-field="platformChance">
+                    <output for="platformChanceInput"></output>
+                </div>
+                <div class="layout-slider">
+                    <label for="itemChanceInput">Items</label>
+                    <input type="range" id="itemChanceInput" step="0.05" data-generator-field="itemChance">
+                    <output for="itemChanceInput"></output>
+                </div>
+                <button type="button" class="layout-btn layout-btn-wide" id="bakeBtn">✏️ Bake into a custom level</button>
+            </div>
+
+            <div class="control-group is-hidden" id="customPanel">
+                <span class="control-label">Segments</span>
+                <div class="layout-row">
+                    <label class="visually-hidden" for="chunkSelect">Chunk to add</label>
+                    <select id="chunkSelect" class="layout-input" title="Chunk to add at the end of the level"></select>
+                    <label class="visually-hidden" for="gapInput">Gap before the new chunk</label>
+                    <input type="number" id="gapInput" class="layout-input layout-input-short" value="500" min="0" step="50" title="Gap (px) before the new chunk">
+                    <button type="button" class="layout-btn" id="addSegmentBtn">+ Add</button>
+                </div>
+                <ol class="segment-list" id="segmentList" aria-label="Level segments"></ol>
+                <div class="layout-row">
+                    <label for="afterEndSelect">After the last segment</label>
+                    <select id="afterEndSelect" class="layout-input" title="What happens when the custom segments run out">
+                        <option value="endless">Random endless</option>
+                        <option value="loop">Loop the level</option>
+                        <option value="procedural">Keep generating</option>
+                    </select>
                 </div>
             </div>
 

@@ -490,17 +490,20 @@ Unlike stages/items/abilities, this is a plain object with **no `version`/`lastM
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `type` | string | ✅ | `"platform"` or `"hazard"`. |
+| `type` | string | ✅ | One of `PLACEABLE_TYPES` in `js/level/LevelEntities.js`: `hazard` (stage-rolled), `platform`, `crumbling_platform`, `jump_pad`, `item`, or a concrete hazard (`obstacle`, `ice_spike`, `lava_geyser`, `neon_barrier`). |
 | `dx` | number | ✅ | X offset from the pattern's spawn base position. |
-| `dy` | number | ❌ | Y offset from ground level (default 0). |
-| `width` | number | ❌ | Platform-only; defaults to `Config.PLATFORM_MIN_WIDTH`. |
-| `height` | number | ❌ | Platform-only; defaults to `Config.PLATFORM_HEIGHT`. |
+| `dy` | number | ❌ | Y offset from ground level (default 0, negative is up). |
+| `width` | number | ❌ | Platforms and hazards; platforms default to `Config.PLATFORM_MIN_WIDTH`. |
+| `height` | number | ❌ | Platforms and hazards; platforms default to `Config.PLATFORM_HEIGHT`. |
+| `itemId` | string | ❌ | Items only; omitted or unknown = weighted random item. |
 
-**Consumer behavior** (`js/systems/SpawnManager.js`):
+The same placement format is used by custom level segments; see [level_design.md](level_design.md).
 
-- A pattern is only chosen if `Config.PATTERNS` is non-empty and `Math.random() < Config.PATTERN_PROBABILITY` (0.25 by default); otherwise a single hazard is spawned as usual.
+**Consumer behavior** (`js/level/ChunkPlacer.js`, called by `HazardSpawner` and `TrackSpawner`):
+
+- In endless mode a pattern is only chosen if `Config.PATTERNS` is non-empty and a roll is below the stage's `patternProbability`; otherwise a single hazard is spawned as usual. Procedural and custom levels place patterns by distance instead.
 - `type: "hazard"` entries spawn via the same stage-aware hazard selection used for regular spawns (`IceSpike`/`LavaGeyser`/`NeonBarrier`/`Obstacle` depending on the current stage).
-- `type: "platform"` entries instantiate `Platform` directly (patterns do not spawn `CrumblingPlatform` or `JumpPad`).
+- Platform, crumbling platform, jump pad and item entries instantiate those entities directly.
 - While a pattern's cooldown is active, ordinary obstacle/platform spawning pauses, but cloud and item spawning continue unaffected.
 
 ---

@@ -4,6 +4,7 @@ import { Spawner } from './Spawner.js';
 import { entityFactory } from '../../factories/EntityFactory.js';
 import { logger, VerbosityLevel } from '../../utils/Logger.js';
 import { Config } from '../../Config.js';
+import { placeEntities, rollStageHazard, systemRandom } from '../../level/ChunkPlacer.js';
 
 export class HazardSpawner extends Spawner {
     constructor() {
@@ -26,6 +27,12 @@ export class HazardSpawner extends Spawner {
             return; // Suppress obstacle/pattern spawning during safe start
         }
 
+        if (context.spawnSettings.classicHazards === false) {
+            return; // A level track (procedural/custom level) owns hazard placement
+        }
+
+        const rng = context.rng?.hazard || systemRandom;
+
         this.timer += dt;
         const interval = context.spawnSettings.obstacleInterval;
 
@@ -37,7 +44,7 @@ export class HazardSpawner extends Spawner {
             const stageName = stage ? stage.name : '';
 
             // Chance to spawn a curated pattern
-            if (Config.PATTERNS && Object.keys(Config.PATTERNS).length > 0 && Math.random() < context.spawnSettings.patternProbability) {
+            if (Config.PATTERNS && Object.keys(Config.PATTERNS).length > 0 && rng.next() < context.spawnSettings.patternProbability) {
                 const patternKeys = Object.keys(Config.PATTERNS);
                 let filteredKeys = patternKeys;
 
@@ -49,7 +56,7 @@ export class HazardSpawner extends Spawner {
                     }
                 }
 
-                const randomPatternKey = filteredKeys[Math.floor(Math.random() * filteredKeys.length)];
+                const randomPatternKey = filteredKeys[Math.floor(rng.next() * filteredKeys.length)];
                 const pattern = Config.PATTERNS[randomPatternKey];
 
                 this.spawnPattern(pattern, spawnX, groundY, stage, level, context);
@@ -69,32 +76,11 @@ export class HazardSpawner extends Spawner {
     }
 
     /**
-     * Rolls a hazard ID based on the stage's weighted hazard configuration.
-     * @private
-     */
-    _rollStageHazard(stage) {
-        const hazards = stage?.hazards;
-        if (!hazards || hazards.length === 0) return 'obstacle';
-
-        const totalWeight = hazards.reduce((sum, h) => sum + (h.weight || 1), 0);
-        let random = Math.random() * totalWeight;
-
-        for (const hazard of hazards) {
-            const weight = hazard.weight || 1;
-            if (random < weight) {
-                return hazard.id;
-            }
-            random -= weight;
-        }
-        return hazards[0].id;
-    }
-
-    /**
      * Spawns a single stage-appropriate hazard.
      * @private
      */
     spawnSingleHazard(x, y, stage, level, context, reason = 'hazard', width = null, height = null, yOffset = 0) {
-        const hazardId = this._rollStageHazard(stage);
+        const hazardId = rollStageHazard(stage, context.rng?.hazard || systemRandom);
         entityFactory.create(hazardId, x, y, width, height, yOffset);
         context.emitTelemetry(hazardId, x, y, reason);
 
@@ -110,44 +96,13 @@ export class HazardSpawner extends Spawner {
      * @private
      */
     spawnPattern(pattern, baseX, groundY, stage, level, context) {
-        pattern.entities.forEach(ent => {
-            const x = baseX + ent.dx;
-            const y = groundY + (ent.dy || 0);
-            
-            let type = ent.type;
-            
-            // Map generic 'hazard' to a stage-specific hazard roll
-            if (type === 'hazard') {
-                type = this._rollStageHazard(stage);
-            }
-
-            if (type === 'platform') {
-                const width = ent.width || Config.PLATFORM_MIN_WIDTH;
-                const height = ent.height || Config.PLATFORM_HEIGHT;
-                entityFactory.create('platform', x, y, width, height);
-                context.emitTelemetry('platform', x, y, 'pattern_platform');
-            } else if (type === 'crumbling_platform') {
-                const width = ent.width || Config.PLATFORM_MIN_WIDTH;
-                const height = ent.height || Config.PLATFORM_HEIGHT;
-                entityFactory.create('crumbling_platform', x, y, width, height);
-                context.emitTelemetry('crumbling_platform', x, y, 'pattern_platform');
-            } else if (type === 'jump_pad') {
-                entityFactory.create('jump_pad', x, y);
-                context.emitTelemetry('jump_pad', x, y, 'pattern_jump_pad');
-            } else if (type === 'item') {
-                const itemId = ent.itemId || 'extra_life';
-                const itemData = Config.ITEMS.find(i => i.id === itemId) || Config.FALLBACK.ITEMS[0];
-                // Ability items already carry their ability's icon/color (enriched at config load)
-                entityFactory.create('item', x, y, { ...itemData });
-                context.emitTelemetry('item', x, y, 'pattern_item');
-            } else {
-                // Instantiates a specific registered hazard (e.g. ice_spike, lava_geyser, neon_barrier, obstacle)
-                const width = ent.width || null;
-                const height = ent.height || null;
-                const dy = ent.dy || 0;
-                entityFactory.create(type, x, y, width, height, dy);
-                context.emitTelemetry(type, x, y, 'pattern_hazard');
-            }
+        placeEntities(pattern.entities, {
+            baseX,
+            groundY,
+            stage,
+            rng: context.rng?.hazard || systemRandom,
+            onSpawn: context.emitTelemetry,
+            reasonPrefix: 'pattern'
         });
     }
 }
