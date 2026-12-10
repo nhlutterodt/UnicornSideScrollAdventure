@@ -98,10 +98,10 @@ export class LevelSystem {
         };
     }
 
-    /** True while a level track still has segments to place. @private */
+    /** True until a level track has placed everything and its last footprint has passed. @private */
     _isTrackActive() {
         const track = this.run?.track;
-        return Boolean(track) && !track.isExhausted();
+        return Boolean(track) && !track.isComplete(this.distance);
     }
 
     _resolveDifficultyName(name) {

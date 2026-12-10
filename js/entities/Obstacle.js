@@ -10,7 +10,7 @@ export class Obstacle extends Hazard {
     static poolable = true;
 
     constructor(x, y, width, height, yOffset = 0) {
-        const rolled = Obstacle._rollDims();
+        const rolled = Obstacle.rollDims();
         const finalW = width || rolled.width;
         const finalH = height || rolled.height;
         super(x, y - finalH, finalW, finalH, 'obstacle', yOffset);
@@ -21,7 +21,7 @@ export class Obstacle extends Hazard {
      * Called by EntityPool when reusing a freed instance instead of `new`-ing one.
      */
     revive(x, y, width, height, yOffset = 0) {
-        const rolled = Obstacle._rollDims();
+        const rolled = Obstacle.rollDims();
         const finalW = width || rolled.width;
         const finalH = height || rolled.height;
         this.reviveBase(x, y - finalH, finalW, finalH);
@@ -29,8 +29,12 @@ export class Obstacle extends Hazard {
         this._configure(yOffset);
     }
 
-    static _rollDims() {
-        return { width: 40, height: 40 + Math.random() * 20 };
+    /**
+     * Default footprint when none is given.
+     * @param {Function} [random=Math.random] - Returns [0, 1); pass a seeded source for reproducible runs
+     */
+    static rollDims(random = Math.random) {
+        return { width: 40, height: 40 + random() * 20 };
     }
 
     _configure(yOffset = 0) {

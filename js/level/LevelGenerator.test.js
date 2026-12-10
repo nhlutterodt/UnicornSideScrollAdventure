@@ -88,6 +88,14 @@ describe('LevelTrack', () => {
         expect(track.isExhausted()).toBe(true);
     });
 
+    test('endless handoff waits until the last authored footprint has passed', () => {
+        const track = new LevelTrack({ segments, patterns: PATTERNS, afterEnd: 'endless' });
+        track.due(99999);
+        expect(track.isExhausted()).toBe(true);
+        expect(track.isComplete(track.length - 1)).toBe(false);
+        expect(track.isComplete(track.length)).toBe(true);
+    });
+
     test('loop repeats the authored segments after the level length', () => {
         const track = new LevelTrack({ segments, patterns: PATTERNS, afterEnd: 'loop' });
         const length = track.length;

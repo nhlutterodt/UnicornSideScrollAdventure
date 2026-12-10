@@ -1,5 +1,6 @@
 import { Config } from '../Config.js';
 import { entityFactory } from '../factories/EntityFactory.js';
+import { Obstacle } from '../entities/Obstacle.js';
 import { GENERIC_HAZARD, isPlatform } from './LevelEntities.js';
 
 /**
@@ -101,8 +102,16 @@ export function placeEntities(entities, options) {
             factory.create('item', x, y, { ...itemData });
             if (onSpawn) onSpawn('item', x, y, `${reasonPrefix}_item`);
         } else {
-            // A concrete hazard (obstacle, ice_spike, lava_geyser, neon_barrier)
-            factory.create(type, x, y, ent.width || null, ent.height || null, ent.dy || 0);
+            // A concrete hazard (obstacle, ice_spike, lava_geyser, neon_barrier).
+            // Obstacles roll their own size when none is given; roll it here from
+            // the run's stream instead so a seed reproduces collision geometry.
+            let { width = null, height = null } = ent;
+            if (type === 'obstacle' && !(width && height)) {
+                const rolled = Obstacle.rollDims(() => rng.next());
+                width = width || rolled.width;
+                height = height || rolled.height;
+            }
+            factory.create(type, x, y, width || null, height || null, ent.dy || 0);
             if (onSpawn) onSpawn(type, x, y, `${reasonPrefix}_hazard`);
         }
         spawned++;

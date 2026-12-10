@@ -52,7 +52,7 @@ describe('TrackSpawner', () => {
         level.distance = 700; // horizon 1600 >= 1500
         spawner.update(0.016, viewport, level, spawnX, context);
         expect(createSpy).toHaveBeenCalledWith('platform', 800, groundY - 120, 200, Config.PLATFORM_HEIGHT);
-        expect(createSpy).toHaveBeenCalledWith('obstacle', 850, groundY, null, null, 0);
+        expect(createSpy).toHaveBeenCalledWith('obstacle', 850, groundY, 40, expect.any(Number), 0);
         expect(context.emitTelemetry).toHaveBeenCalledTimes(2);
 
         createSpy.mockClear();

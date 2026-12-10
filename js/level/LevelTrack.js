@@ -72,6 +72,15 @@ export class LevelTrack {
         return this._peek() === null;
     }
 
+    /**
+     * True once nothing more will be emitted and the world has scrolled past the
+     * end of the last authored footprint, so random spawns cannot overlap it.
+     * @param {number} distance - Current world distance
+     */
+    isComplete(distance) {
+        return this.isExhausted() && distance >= this.offset + this.length;
+    }
+
     /** True while authored segments are still being played (not a continuation). */
     isPlayingAuthored() {
         return this.offset === 0 && this.index < this.authored.length;
