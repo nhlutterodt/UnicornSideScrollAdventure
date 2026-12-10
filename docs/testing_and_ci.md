@@ -44,10 +44,11 @@ Plain Node ES modules, no ESLint involved. **These were CommonJS (`require`/`mod
 | `scripts/import-export-checker.js` | `test:imports` | Cross-validates every import against the actual exports of its target file — catches imports of non-existent files, default-vs-named mismatches, and case-mismatched named imports. |
 | `scripts/identifier-usage-checker.js` | `test:identifiers` | Catches identifier casing mismatches between how something was imported and how it's used (e.g. `logger` imported but `Logger.x()` called). |
 | `scripts/escape-sequence-checker.js` | `test:escape` | Detects literal `\n`/`\t`/`\r` left as text instead of real characters — a common code-generation artifact. |
+| `scripts/file-size-checker.js` | `test:filesize` | Fails if any `.js` file under `js/`, `scripts/` or `tests/` exceeds 700 lines. Split the module instead of raising the limit. |
 | `scripts/console-checker.js` | `test:console` | Simpler duplicate of the console-usage rule in `standard-checker.js`. **Not included in `npm test` and not run in CI** — invoke manually if needed. |
 | `scripts/init-diagnostics.js` | *(none)* | Not a check at all — a browser-console diagnostic snippet for inspecting live game state (`window.game`, `Config`, registry, event manager). Paste into DevTools; not wired into any npm script. |
 
-`npm test` chains `standard-checker → import-export-checker → identifier-usage-checker → escape-sequence-checker`, stopping at the first failure. See [AI Quality Protocol](ai_quality_protocol.md) for the reasoning behind each rule and [Coding Standards](coding_standards.md) for the underlying style guide.
+`npm test` chains `standard-checker → pattern-config-checker → import-export-checker → identifier-usage-checker → escape-sequence-checker → file-size-checker`, stopping at the first failure. See [AI Quality Protocol](ai_quality_protocol.md) for the reasoning behind each rule and [Coding Standards](coding_standards.md) for the underlying style guide.
 
 **Current state**: `npm test` passes cleanly (all 4 checkers). The two pre-existing baseline failures (`js/powers-test-main.js:158` and `js/systems/AudioSystem.js:283` — empty catch blocks) have been fixed by restructuring the catch blocks to use `ErrorHandler.handle()` and `logger.warn()` respectively, with the body on the same line as the `catch` to satisfy the checker's regex.
 
@@ -75,7 +76,7 @@ Plain Node ES modules, no ESLint involved. **These were CommonJS (`require`/`mod
 npm run test:unit          # Jest unit tests
 npm run test:integration   # Playwright integration tests (tests/smoke.integration.spec.js) - auto-starts/stops the static server
 npm run test:regression    # Playwright regression tests (needs tests/*.regression.spec.js - none yet) - auto-starts/stops the static server
-npm test                   # standards + imports + identifiers + escape-sequence checks
+npm test                   # standards + patterns + imports + identifiers + escape-sequence + file-size checks
 npm run test:console       # console.* usage check (not part of `npm test` or CI)
 ```
 

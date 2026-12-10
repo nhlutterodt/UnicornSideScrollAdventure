@@ -290,7 +290,7 @@ describe('Schema Versions', () => {
         expect(CHARACTER_SCHEMA_VERSION).toBe(1);
     });
 
-    test('LEVEL_SCHEMA_VERSION is 1', () => {
-        expect(LEVEL_SCHEMA_VERSION).toBe(1);
+    test('LEVEL_SCHEMA_VERSION is 2 (adds layout)', () => {
+        expect(LEVEL_SCHEMA_VERSION).toBe(2);
     });
 });

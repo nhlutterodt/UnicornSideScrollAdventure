@@ -11,6 +11,7 @@ import {
     validateLevelData,
     unwrapProfileData
 } from '../ProfileSchemas.js';
+import { createLevelRun } from '../level/LevelRun.js';
 
 function lerp(a, b, t) {
     return a + (b - a) * t;
@@ -44,6 +45,11 @@ export class LevelSystem {
         // Abstracted User Customization — load from active level profile
         this.userCustomization = this._loadActiveLevelConfig();
 
+        // Seed, random streams and (procedural/custom) track for this run
+        this.run = null;
+        this.seedOverride = null;
+        this._startRun();
+
         this.init();
     }
 
@@ -53,6 +59,49 @@ export class LevelSystem {
         if (this.userCustomization) {
             logger.info('LevelSystem', 'User Customization Detected', this.userCustomization);
         }
+    }
+
+    /**
+     * Builds the run (seed, random streams, level track) from the active
+     * profile's layout. Called on construction and on every reset.
+     * @private
+     */
+    _startRun() {
+        const layout = this.userCustomization?.layout || null;
+        this.run = createLevelRun(layout, {
+            patterns: Config.PATTERNS || {},
+            stages: Config.STAGES || [],
+            distancePerLevel: Config.LEVEL_PROGRESSION.DISTANCE_PER_LEVEL
+        }, this.seedOverride);
+        logger.info('LevelSystem', `Run started: ${this.run.mode} layout, seed ${this.run.seed}`);
+        eventManager.emit('LEVEL_RUN_STARTED', this.getRunInfo());
+    }
+
+    /**
+     * Forces the seed of subsequent runs (null restores the layout's own seed).
+     * Takes effect on the next reset().
+     * @param {number|null} seed
+     */
+    setSeedOverride(seed) {
+        this.seedOverride = Number.isFinite(seed) ? seed : null;
+    }
+
+    /**
+     * Summary of the current run, for HUD/debug/game-over reporting.
+     * @returns {{ mode: string, seed: number|null, trackActive: boolean }}
+     */
+    getRunInfo() {
+        return {
+            mode: this.run?.mode || 'endless',
+            seed: this.run?.seed ?? null,
+            trackActive: this._isTrackActive()
+        };
+    }
+
+    /** True until a level track has placed everything and its last footprint has passed. @private */
+    _isTrackActive() {
+        const track = this.run?.track;
+        return Boolean(track) && !track.isComplete(this.distance);
     }
 
     _resolveDifficultyName(name) {
@@ -219,6 +268,7 @@ export class LevelSystem {
 
     getSpawnSettings() {
         const spawnRates = this.stageSpawnRates || {};
+        const trackActive = this._isTrackActive();
 
         const obstacleMultiplier = Number.isFinite(spawnRates.obstacleIntervalMultiplier)
             ? spawnRates.obstacleIntervalMultiplier
@@ -244,7 +294,12 @@ export class LevelSystem {
             patternCooldownFallback: Number.isFinite(spawnRates.patternCooldownFallback)
                 ? spawnRates.patternCooldownFallback
                 : Config.PATTERN_COOLDOWN_FALLBACK,
-            entityBudget: this.entityBudget
+            entityBudget: this.entityBudget,
+            // While a level track is playing it owns hazards and platforms;
+            // classic random spawners only run in endless mode or after a
+            // custom level ends with afterEnd: 'endless'.
+            classicHazards: !trackActive,
+            classicPlatforms: !trackActive
         };
     }
 
@@ -296,6 +351,7 @@ export class LevelSystem {
 
         // Reload user config in case they changed it in the lab
         this.userCustomization = this._loadActiveLevelConfig();
+        this._startRun();
         this.updateStage();
     }
 }

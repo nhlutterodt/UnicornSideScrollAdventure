@@ -13,9 +13,10 @@ export class ItemSpawner extends Spawner {
         if (this.timer > interval) {
             this.timer = 0;
             const logicalHeight = 600; // LOGICAL_HEIGHT constant
-            const y = LevelUtils.getRandomSpawnY(logicalHeight, Config.GROUND_HEIGHT);
+            const rng = context.rng?.item;
+            const y = LevelUtils.getRandomSpawnY(logicalHeight, Config.GROUND_HEIGHT, rng);
 
-            LevelUtils.spawnRandomItem(spawnX, y);
+            LevelUtils.spawnRandomItem(spawnX, y, rng);
             context.emitTelemetry('item', spawnX, y, 'item_cycle');
 
             logger.debug('ItemSpawner', `Spawned item at x=${spawnX}, y=${y}`);

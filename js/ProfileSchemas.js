@@ -1,6 +1,7 @@
 'use strict';
 
 import { logger } from './utils/Logger.js';
+import { LAYOUT_DEFAULTS, validateLayout } from './level/LevelLayout.js';
 
 /**
  * PROFILE_SCHEMAS.js
@@ -58,14 +59,17 @@ export const CHARACTER_FIELDS = {
 
 // --- Level Profile Schema ---
 
-export const LEVEL_SCHEMA_VERSION = 1;
+// v2 adds `layout` (see level/LevelLayout.js). v1 profiles have no layout and
+// load as the default endless layout, so no migration step is needed.
+export const LEVEL_SCHEMA_VERSION = 2;
 
-export const LEVEL_DEFAULTS = {
+export const LEVEL_DEFAULTS = Object.freeze({
     bg: 'day',
     surface: 'normal',
     flora: 'none',
-    sky: 'clouds'
-};
+    sky: 'clouds',
+    layout: LAYOUT_DEFAULTS
+});
 
 export const LEVEL_FIELDS = {
     bg: { type: 'string', allowed: ['day', 'night', 'sunset'], default: 'day' },
@@ -109,15 +113,19 @@ export function validateCharacterData(data) {
 }
 
 /**
- * Validate a level config data object.
+ * Validate a level config data object: the environment fields in LEVEL_FIELDS
+ * plus the optional `layout` (procedural/custom level design).
  * Returns { valid: boolean, data: object (sanitized), errors: string[] }
+ * @param {object} data
+ * @param {object} [options] - Passed to validateLayout (e.g. { knownChunks })
  */
-export function validateLevelData(data) {
+export function validateLevelData(data, options = {}) {
     const errors = [];
     const sanitized = {};
 
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
-        return { valid: false, data: { ...LEVEL_DEFAULTS }, errors: ['Invalid data: expected object'] };
+        const fallback = { ...LEVEL_DEFAULTS, layout: validateLayout(null).data };
+        return { valid: false, data: fallback, errors: ['Invalid data: expected object'] };
     }
 
     for (const [field, schema] of Object.entries(LEVEL_FIELDS)) {
@@ -136,6 +144,11 @@ export function validateLevelData(data) {
             sanitized[field] = value;
         }
     }
+
+    // A missing layout is not an error: v1 profiles predate it.
+    const layout = validateLayout(data.layout, options);
+    sanitized.layout = layout.data;
+    errors.push(...layout.errors);
 
     return { valid: errors.length === 0, data: sanitized, errors };
 }

@@ -6,6 +6,9 @@ import { flashButton } from './utils/ButtonFeedback.js';
 import { ProfileStore } from './profiles/ProfileStore.js';
 import { ProfileController } from './profiles/ProfileController.js';
 import { LevelPreview } from './level-studio/LevelPreview.js';
+import { LayoutEditor } from './level-studio/LayoutEditor.js';
+import { Config } from './Config.js';
+import { ErrorHandler } from './utils/ErrorHandler.js';
 import {
     LEVEL_DEFAULTS,
     LEVEL_SCHEMA_VERSION,
@@ -33,17 +36,32 @@ export function createLevelProfileStore() {
     });
 }
 
+const cloneData = (data) => JSON.parse(JSON.stringify(data));
+
 /**
  * LEVEL-CUSTOMIZE.js
  * Level Studio page entry point and editor: background/surface/flora/sky
- * selection and randomize. The SVG preview lives in level-studio/LevelPreview.js;
- * named-profile handling is delegated to ProfileController (js/profiles/).
+ * selection and randomize, plus level design (procedural/custom layouts) via
+ * level-studio/LayoutEditor.js. The SVG preview lives in
+ * level-studio/LevelPreview.js; named-profile handling is delegated to
+ * ProfileController (js/profiles/).
  */
 export class LevelStudio {
     constructor() {
-        this.state = { ...LEVEL_DEFAULTS };
+        this.state = cloneData(LEVEL_DEFAULTS);
         this.preview = new LevelPreview();
         this.profiles = null;
+        this.layoutEditor = new LayoutEditor({
+            content: {
+                patterns: Config.PATTERNS || {},
+                stages: Config.STAGES || [],
+                distancePerLevel: Config.LEVEL_PROGRESSION.DISTANCE_PER_LEVEL
+            },
+            onChange: (layout) => {
+                this.state.layout = layout;
+                this.profiles.saveActive();
+            }
+        });
 
         this.init();
     }
@@ -56,7 +74,8 @@ export class LevelStudio {
             editor: {
                 getData: () => this.state,
                 applyData: (data) => {
-                    this.state = { ...data };
+                    this.state = cloneData(data);
+                    this.layoutEditor.setLayout(this.state.layout);
                     this.updateUI();
                     this.updatePreview();
                 },
@@ -153,7 +172,13 @@ export class LevelStudio {
     }
 }
 
-// Auto-init
-document.addEventListener('DOMContentLoaded', () => {
+// Auto-init: patterns and stages are needed for level design, so load them first.
+document.addEventListener('DOMContentLoaded', async () => {
+    try {
+        await Config.loadExternalConfig();
+    } catch (error)
+    {
+        ErrorHandler.handle('LevelStudio', `Config load failed, using fallback content: ${error.message}`, false);
+    }
     window.levelStudio = new LevelStudio();
 });

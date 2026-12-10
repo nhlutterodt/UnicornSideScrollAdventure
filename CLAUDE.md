@@ -12,7 +12,7 @@ The repo is actually a small family of pages that share the same core/systems/co
 |---|---|---|
 | `index.html` | `js/main.js` | The game |
 | `customize.html` | `js/customize-main.js` | Outfit customization with named profile management (save/load/delete/reset) |
-| `level-customize.html` | `js/level-customize.js` | "Level Studio" user overrides for stage 1, with named profile management |
+| `level-customize.html` | `js/level-customize.js` | "Level Studio": stage-1 environment overrides plus level design (endless/procedural/custom layouts, seed, segment editor), with named profile management |
 | `item-lab.html`, `items-test.html` | `js/item-lab-main.js`, `js/items-test-main.js` | Item authoring/testing |
 | `particle-test.html`, `powers-test.html`, `audio-test.html` | matching `*-main.js` | Isolated sandboxes |
 | `settings.html` | `js/settings-main.js` | Settings page |
@@ -26,7 +26,7 @@ A change to `Config.js`, `Storage.js`, or the asset pipeline can affect every pa
 python -m http.server 8081     # same server CI uses
 
 # Standards/lint checkers (chained, stop at first failure)
-npm test                        # standards + import/export + identifiers + escape-sequence
+npm test                        # standards + patterns + import/export + identifiers + escape-sequence + file-size (<=700 lines)
 npm run test:standards          # inline CSS/JS, raw localStorage, console.*, empty catch blocks
 npm run test:imports            # import/export name + case mismatches
 npm run test:identifiers        # imported-name vs used-name case mismatches
@@ -94,6 +94,10 @@ Both the character customizer and level studio use a shared profile system with 
 
 **Consumption**: `PlayerFactory._loadActiveOutfit()` reads the active character profile with fallback chain. `LevelSystem._loadActiveLevelConfig()` reads the active level profile with fallback chain.
 
+### Level design: procedural and custom levels (`js/level/`)
+
+A level profile's `data.layout` (schema v2) picks `endless`, `procedural` (seeded generator) or `custom` (authored segments). All three share one runtime format, segments `{ at, chunk }` / `{ at, entities }` placed by world distance, and one placement format shared with `patterns.json` (`js/level/LevelEntities.js`). `LevelSystem._startRun()` builds `level.run` (seed, per-spawner random streams, track) via `createLevelRun`; `TrackSpawner` plays the track and the classic hazard/platform spawners stand down while it is active. Spawners draw randomness from `context.rng` streams, not `Math.random`, so a seed reproduces a run. Level Studio authoring lives in `js/level-studio/LayoutEditor.js`. Full reference: [docs/level_design.md](docs/level_design.md).
+
 ### Known gotchas
 
 - **`LogOverlay`** is always instantiated by `Game.js` and defaults to visible regardless of `Config.DEBUG`, rendering at `z-index: 9999`, bottom-right, 500px wide - wide enough to cover most of a narrow/mobile viewport. New bottom-of-screen UI needs a higher `z-index` or it will silently become unclickable.
@@ -104,6 +108,7 @@ Both the character customizer and level studio use a shared profile system with 
 ## Where to look for more detail
 
 - [docs/architecture.md](docs/architecture.md) - full system-by-system reference (state management, rendering/viewport scaling, spawning, impact feedback, safe start/difficulty ramp)
+- [docs/level_design.md](docs/level_design.md) - procedural/custom level layouts, generator, track runtime, Level Studio authoring
 - [docs/config_json_schemas.md](docs/config_json_schemas.md) - JSON config schemas and the plain-JS `Config.js` constants
 - [docs/item_system_architecture.md](docs/item_system_architecture.md) - Item/AbilityManager decoupling in detail
 - [docs/testing_and_ci.md](docs/testing_and_ci.md) - test layers, CI pipeline, current known gaps
