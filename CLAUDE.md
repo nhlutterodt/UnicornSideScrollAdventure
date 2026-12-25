@@ -38,7 +38,7 @@ npm run test:unit                                  # all unit tests
 node --experimental-vm-modules node_modules/jest/bin/jest.js js/systems/InputBuffer.test.js   # single file
 node --experimental-vm-modules node_modules/jest/bin/jest.js -t "test name"                   # single test by name
 
-# Playwright (currently finds zero specs - see Known Gaps)
+# Playwright (specs in tests/; starts its own static server on :8081)
 npm run test:integration
 npm run test:regression
 ```
@@ -88,11 +88,13 @@ Entities (`js/entities/`) are close to pure state containers. Business logic bel
 
 Both the character customizer and level studio use a shared profile system with versioned, validated profiles. See `js/ProfileSchemas.js` for schema definitions, validation functions (`validateCharacterData`, `validateLevelData`), and profile wrapper utilities (`createProfile`, `unwrapProfileData`, `migrateCharacterProfile`).
 
-**Storage keys**: `characterProfiles`, `activeCharacterProfile`, `levelProfiles`, `activeLevelProfile`. Legacy keys `current_outfit` and `levelConfig` are still consumed as fallbacks.
+**Storage keys**: `characterProfiles`, `activeCharacterProfile`, `levelProfiles`, `activeLevelProfile`, defined once as `CHARACTER_PROFILE_KEYS` / `LEVEL_PROFILE_KEYS` in `js/ProfileSchemas.js`. Legacy keys `current_outfit` and `levelConfig` are still consumed as fallbacks.
 
 **Editor pages**: `js/profiles/` holds the shared workflow - `ProfileStore` (storage/normalization, no DOM), `ProfilePanel` (the name/dropdown/buttons widget) and `ProfileController` (save/save-as/load/delete/reset wiring). `Customizer.js` and `level-customize.js` only implement their editor (`getData`/`applyData`); the Level Studio SVG preview is `js/level-studio/LevelPreview.js`.
 
-**Consumption**: `PlayerFactory._loadActiveOutfit()` reads the active character profile with fallback chain. `LevelSystem._loadActiveLevelConfig()` reads the active level profile with fallback chain.
+**Consumption**: the game reads profiles only through `loadActiveProfileData()` (`js/profiles/ProfileStore.js`), which returns the validated `data` inside the active profile (active id, then `default`, then any profile) and returns `null` for missing or corrupt storage. `PlayerFactory._loadActiveOutfit()` and `LevelSystem._loadActiveLevelConfig()` both call it, on every new run. Never hand a stored profile object to the runtime directly: it is a `{ schemaVersion, id, name, updatedAt, data }` envelope, not the data.
+
+**Editor rules**: profile ids are the names the user types, so `validateProfileName()` rejects empty, over-long and reserved (`__proto__`, `constructor`, `prototype`) names. "Reset to Default" rewrites the `default` profile with the schema defaults (edits auto-save into the active profile, so switching alone would not restore them). `ProfileStore.persist()` returns `false` when storage refuses the write; show that to the user instead of a "Saved" flash.
 
 ### Level design: procedural and custom levels (`js/level/`)
 
@@ -101,7 +103,8 @@ A level profile's `data.layout` (schema v2) picks `endless`, `procedural` (seede
 ### Known gotchas
 
 - **`LogOverlay`** is always instantiated by `Game.js` and defaults to visible regardless of `Config.DEBUG`, rendering at `z-index: 9999`, bottom-right, 500px wide - wide enough to cover most of a narrow/mobile viewport. New bottom-of-screen UI needs a higher `z-index` or it will silently become unclickable.
-- **Playwright integration/regression tests currently match zero files** - `playwright.config.js` points at `./tests`, which doesn't exist yet.
+- **Playwright specs live in `tests/`** (`*.integration.spec.js`, `*.regression.spec.js`). Jest ignores them by file name; do not name a unit test that way.
+- **`logger.error()` logs through `console.error`**, so a Playwright test that asserts "no console errors" will fail on any handled failure (e.g. corrupt storage). Assert on `pageerror` when a test deliberately feeds bad data.
 - Single entry point per HTML page is enforced by convention: never add a second `<script>` tag for a library. UMD libraries (e.g. Howler.js) get an ESM wrapper that dynamically injects the script (`js/libs/howler-wrapper.js`).
 - **`npm test` now passes cleanly** — the two pre-existing baseline failures (empty catch blocks in `powers-test-main.js` and `AudioSystem.js`) have been fixed.
 

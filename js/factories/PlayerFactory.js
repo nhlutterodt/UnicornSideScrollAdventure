@@ -3,6 +3,8 @@
 import { Player } from '../entities/Player.js';
 import { Storage } from '../systems/Storage.js';
 import { logger } from '../utils/Logger.js';
+import { loadActiveProfileData } from '../profiles/ProfileStore.js';
+import { CHARACTER_DEFAULTS, CHARACTER_PROFILE_KEYS, validateCharacterData } from '../ProfileSchemas.js';
 
 /**
  * PlayerFactory - Centralized player instance creation
@@ -30,12 +32,7 @@ import { logger } from '../utils/Logger.js';
  */
 export class PlayerFactory {
     constructor() {
-        this.defaultOutfit = {
-            body: 'pink',
-            mane: 'gold',
-            accessory: 'none',
-            trail: 'rainbow'
-        };
+        this.defaultOutfit = { ...CHARACTER_DEFAULTS };
 
         logger.info('PlayerFactory', 'Initialized with default outfit');
     }
@@ -64,34 +61,26 @@ export class PlayerFactory {
 
     /**
      * Load the active outfit from the profile system, with fallback chain:
-     * 1. Active character profile (new system)
+     * 1. Active character profile (falling back to 'default', then any profile)
      * 2. Old single-outfit storage (migration path)
      * 3. Hardcoded defaults
+     * Every path returns a fresh, validated { body, mane, accessory, trail }:
+     * stored values the game no longer knows are replaced by the defaults.
      * @returns {Object} Outfit configuration
      * @private
      */
     _loadActiveOutfit() {
-        // Try new profile system first
-        const profiles = Storage.load('characterProfiles', null);
-        if (profiles) {
-            const activeId = Storage.load('activeCharacterProfile', 'default');
-            if (profiles[activeId]) {
-                logger.debug('PlayerFactory', `Loaded active profile: ${activeId}`);
-                return { ...profiles[activeId] };
-            }
-            // Active profile missing, fall back to first available or default
-            const firstKey = Object.keys(profiles)[0];
-            if (firstKey && profiles[firstKey]) {
-                logger.warn('PlayerFactory', `Active profile "${activeId}" not found, using "${firstKey}"`);
-                return { ...profiles[firstKey] };
-            }
+        const active = loadActiveProfileData({ ...CHARACTER_PROFILE_KEYS, validate: validateCharacterData });
+        if (active) {
+            logger.debug('PlayerFactory', `Loaded active profile: ${active.id}`);
+            return active.data;
         }
 
         // Fall back to old single-outfit storage
         const oldOutfit = Storage.load('current_outfit', null);
         if (oldOutfit) {
             logger.debug('PlayerFactory', 'Using legacy current_outfit');
-            return { ...oldOutfit };
+            return validateCharacterData(oldOutfit).data;
         }
 
         // Ultimate fallback

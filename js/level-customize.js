@@ -11,6 +11,7 @@ import { Config } from './Config.js';
 import { ErrorHandler } from './utils/ErrorHandler.js';
 import {
     LEVEL_DEFAULTS,
+    LEVEL_PROFILE_KEYS,
     LEVEL_SCHEMA_VERSION,
     validateLevelData
 } from './ProfileSchemas.js';
@@ -22,8 +23,7 @@ import {
  */
 export function createLevelProfileStore() {
     return new ProfileStore({
-        profilesKey: 'levelProfiles',
-        activeKey: 'activeLevelProfile',
+        ...LEVEL_PROFILE_KEYS,
         defaults: LEVEL_DEFAULTS,
         schemaVersion: LEVEL_SCHEMA_VERSION,
         validate: validateLevelData,
@@ -168,6 +168,8 @@ export class LevelStudio {
     save(event) {
         if (this.profiles.saveActive()) {
             flashButton(event.target, 'Saved!', { className: 'btn-saved' });
+        } else {
+            flashButton(event.target, 'Could not save');
         }
     }
 }
