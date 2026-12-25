@@ -29,6 +29,8 @@ export function createLevelRun(layout, content = {}, seedOverride = null) {
     const resolved = layout || createDefaultLayout();
     const streams = createRunStreams(seedOverride ?? resolved.seed);
     const patterns = content.patterns || {};
+    // Weather layer: authored fronts first, then whatever a procedural track rolls.
+    const fronts = resolved.weather || [];
 
     const createGenerator = (startDistance) => new LevelGenerator({
         seed: streams.track.fork('generator'),
@@ -38,6 +40,7 @@ export function createLevelRun(layout, content = {}, seedOverride = null) {
         stages: content.stages || [],
         distancePerLevel: content.distancePerLevel,
         progression: content.progression,
+        weather: fronts,
         startDistance: startDistance ?? undefined
     });
 
@@ -58,8 +61,7 @@ export function createLevelRun(layout, content = {}, seedOverride = null) {
         }
     }
 
-    // Weather layer: authored fronts first, then whatever a procedural track rolls.
-    const fronts = resolved.weather || [];
+    // The generator is given the authored fronts too, so it checks its segments in this same weather.
     const weatherAt = (distance) => {
         const front = frontAt(fronts, distance);
         if (front) return front.type;
@@ -85,7 +87,7 @@ export function createLevelRun(layout, content = {}, seedOverride = null) {
 export function bakeProceduralSegments(layout, content, length) {
     const run = createLevelRun({ ...layout, mode: 'procedural' }, content);
     const segments = run.track.due(length).map(({ sequence, ...segment }) => segment);
-    // The generator proved these segments playable in its own weather, so the weather is baked too
+    // The generator proved these segments playable in this weather, so the weather is baked too
     const weather = run.track.generator ? run.track.generator.frontsUntil(length).map(front => ({ ...front })) : [];
     return { seed: run.seed, segments, weather };
 }

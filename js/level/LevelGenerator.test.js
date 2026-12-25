@@ -183,6 +183,22 @@ describe('createLevelRun', () => {
         expect(replay).toEqual(segments);
     });
 
+    test('authored fronts win over rolled weather, and a rolled front never overlaps one', () => {
+        const stages = [{ levelStart: 1, name: 'Meadow', eligiblePatterns: [], weather: ['updraft'] }];
+        const options = { seed: 9, settings: { weatherChance: 1 }, stages, fair: false };
+        const rolled = new LevelGenerator(options).frontsUntil(40000);
+        const target = rolled[2];
+        const authored = [{ at: target.at + 100, length: 600, type: 'storm' }];
+
+        const generator = new LevelGenerator({ ...options, weather: authored });
+        expect(generator.weatherIdAt(target.at + 150)).toBe('storm');
+        // The rolled front that would have overlapped is dropped whole; the others are untouched
+        expect(generator.weatherIdAt(target.at + 50)).toBeNull();
+        expect(generator.frontsUntil(40000)).toEqual(
+            [...rolled.filter(front => front !== target), ...authored].sort((a, b) => a.at - b.at)
+        );
+    });
+
     test('baking keeps the weather the level was checked against', () => {
         const stages = [{ levelStart: 1, name: 'Meadow', eligiblePatterns: [], weather: ['updraft'] }];
         const content = { patterns: {}, stages, distancePerLevel: 2000 };

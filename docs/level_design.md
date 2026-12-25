@@ -63,7 +63,7 @@ the entity factory. The rest can be used from Node scripts and Jest.
 - `at`: world distance in px (the same unit as `LevelSystem.distance`). A segment is spawned once `distance + spawnX >= at`, at screen x `at - distance`, so authored spacing is exact at any speed.
 - Placements: `{ type, dx, dy?, width?, height?, itemId? }`, same as patterns.json. `hazard` is rolled from the current stage's `hazards` table.
 - Keep the first segment at or beyond about 2200: earlier segments spawn during the safe-start runway (`Config.SAFE_START`).
-- `weather`: fronts `{ at, length, type }` by world distance. Types (`Weather.js`): `breeze`, `updraft`, `snow` (lighter gravity), `rain`, `storm` (heavier; storm adds lightning), `fog` (hides the right of the screen). A procedural level rolls its own fronts from each stage's `weather` pool in `stages.json`, at `generator.weatherChance`.
+- `weather`: fronts `{ at, length, type }` by world distance. Types (`Weather.js`): `breeze`, `updraft`, `snow` (lighter gravity), `rain`, `storm` (heavier; storm adds lightning), `fog` (hides the right of the screen). A procedural level rolls its own fronts from each stage's `weather` pool in `stages.json`, at `generator.weatherChance`. Authored fronts win: a rolled front that would overlap one is dropped, and the generator checks its segments in the resulting weather.
 - `finishAt`: a distance at which the level is beaten (`null` = no finish line). Campaign levels set it; the Level Studio has no control for it yet.
 
 ## Playability: how levels are kept beatable
@@ -90,7 +90,9 @@ To check a layout by hand: `qaLayout(layout, { patterns, stages })` or, for a ca
 Each level pins a stage by name (its look, hazards, gravity), a speed range
 `[start, end]` eased over the level's length, and a `track` of `[gap, piece]`
 steps, where a piece is a pattern name, a list of placements, or
-`front(type, length)` to start weather there. `buildCampaignLayout()` turns
+`front(type, length)` to start weather there. The first piece goes at
+`campaignStart(level)`: 1600 px, or further for a fast level, so nothing arrives
+during the safe-start countdown at any difficulty. `buildCampaignLayout()` turns
 that into a normal custom layout with a `finishAt`.
 
 - In campaign mode `LevelSystem` does no level-ups or stage changes; speed comes from `fixedSpeedAt()` (the same function the QA uses) times the difficulty preset.

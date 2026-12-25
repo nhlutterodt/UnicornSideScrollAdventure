@@ -74,6 +74,8 @@ export class LevelGenerator {
      * @param {number} [options.distancePerLevel=2000]
      * @param {number} [options.startDistance] - Overrides settings.startDistance
      * @param {Object} [options.progression] - Speed progression (see PLAY_PROGRESSION)
+     * @param {Array} [options.weather] - The layout's authored fronts. They win over rolled weather,
+     *        so segments are checked in the weather the run will really have
      * @param {boolean} [options.fair=true] - Prove each segment passable before emitting it
      */
     constructor(options = {}) {
@@ -90,6 +92,8 @@ export class LevelGenerator {
 
         // Weather layer: its own stream, so fronts never change the segments' rolls.
         this.weatherRng = this.rng.fork('weather');
+        this.authoredFronts = Array.isArray(options.weather) ? options.weather : [];
+        /** Rolled fronts. One that would overlap an authored front is never added. */
         this.fronts = [];
         this.weatherCursor = this.cursor + 1200;
 
@@ -138,7 +142,8 @@ export class LevelGenerator {
             const pick = this.weatherRng.next();
             const stage = stageAtDistance(this.stages, at, this.distancePerLevel);
             const pool = Array.isArray(stage?.weather) ? stage.weather.filter(id => WEATHER_TYPES[id]) : [];
-            if (pool.length > 0 && roll < this.settings.weatherChance) {
+            const authored = this.authoredFronts.some(front => front.at < at + length && at < front.at + front.length);
+            if (pool.length > 0 && roll < this.settings.weatherChance && !authored) {
                 this.fronts.push({ at, length, type: pool[Math.floor(pick * pool.length)] });
             }
             this.weatherCursor = at + length;
@@ -147,14 +152,18 @@ export class LevelGenerator {
 
     /** Weather id active at a distance (null = clear). */
     weatherIdAt(distance) {
+        const authored = frontAt(this.authoredFronts, distance);
+        if (authored) return authored.type;
         this._extendWeather(distance);
         return frontAt(this.fronts, distance)?.type || null;
     }
 
-    /** Fronts that start before `distance`, for previews. */
+    /** Every front (authored and rolled) that starts before `distance`, for previews and baking. */
     frontsUntil(distance) {
         this._extendWeather(distance);
-        return this.fronts.filter(front => front.at <= distance);
+        return [...this.authoredFronts, ...this.fronts]
+            .filter(front => front.at <= distance)
+            .sort((a, b) => a.at - b.at);
     }
 
     // --- Segment composition ---

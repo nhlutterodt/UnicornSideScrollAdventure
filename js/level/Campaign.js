@@ -1,6 +1,7 @@
 import { chunkSpan } from './LevelEntities.js';
 import { validateLayout } from './LevelLayout.js';
 import { hashString } from './SeededRandom.js';
+import { PLAY_PHYSICS } from './Playability.js';
 
 /**
  * level/Campaign.js
@@ -23,8 +24,14 @@ import { hashString } from './SeededRandom.js';
  * No DOM, no Config: callers pass the pattern map in.
  */
 
-/** First piece of every level: far enough to clear the safe-start countdown. */
+/** Earliest first piece of a level: clears the safe-start countdown at ordinary speeds. */
 export const CAMPAIGN_START = 1600;
+/**
+ * The longest safe-start countdown, as seconds of travel at a level's own
+ * speed: the largest (delay x safeStartMultiplier x speedMultiplier) over the
+ * difficulty presets, rounded up. Campaign.test.js pins it to Config.
+ */
+export const SAFE_START_TRAVEL = 2.7;
 /** Clear runway between the last piece and the finish line. */
 export const FINISH_RUNWAY = 900;
 
@@ -141,10 +148,22 @@ export const CAMPAIGN_LEVELS = Object.freeze([
  * @param {Object} patterns - Pattern map (Config.PATTERNS)
  * @returns {Object} Layout with segments, weather fronts and finishAt
  */
+/**
+ * Where a level's first piece goes. A fast level needs a longer opening runway,
+ * or its first hazard would arrive while the countdown is still on screen.
+ * @param {Object} level
+ * @returns {number} World distance in px
+ */
+export function campaignStart(level) {
+    const reach = PLAY_PHYSICS.playerX + PLAY_PHYSICS.playerWidth + 20;
+    const needed = Math.max(...level.speed) * SAFE_START_TRAVEL + reach;
+    return Math.max(CAMPAIGN_START, Math.ceil(needed / 100) * 100);
+}
+
 export function buildCampaignLayout(level, patterns = {}) {
     const segments = [];
     const weather = [];
-    let cursor = CAMPAIGN_START;
+    let cursor = campaignStart(level);
     for (const [gap, piece] of level.track) {
         cursor += gap;
         if (piece && typeof piece === 'object' && !Array.isArray(piece) && piece.weather) {

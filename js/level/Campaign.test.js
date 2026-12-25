@@ -1,13 +1,15 @@
 import { readFileSync } from 'fs';
+import { Config } from '../Config.js';
+import { createLevelRun } from './LevelRun.js';
 import {
-    CAMPAIGN_LEVELS, CAMPAIGN_START, FINISH_RUNWAY,
-    buildCampaignLayout, campaignLevel, campaignNumberFromSearch
+    CAMPAIGN_LEVELS, CAMPAIGN_START, FINISH_RUNWAY, SAFE_START_TRAVEL,
+    buildCampaignLayout, campaignStart, campaignLevel, campaignNumberFromSearch
 } from './Campaign.js';
 import { qaCampaignLevel, qaLayout, layerCounts } from './LevelQA.js';
 import { LevelGenerator } from './LevelGenerator.js';
 import { validateLayout } from './LevelLayout.js';
 import {
-    FixedEnv, PRESET_SPEEDS, PLAY_PROGRESSION, ProgressionEnv, checkPlayable, stageHazardIds
+    FixedEnv, PLAY_PHYSICS, PRESET_SPEEDS, PLAY_PROGRESSION, ProgressionEnv, checkPlayable, stageHazardIds
 } from './Playability.js';
 import { WEATHER_IDS } from './Weather.js';
 
@@ -44,6 +46,26 @@ describe('campaign definition', () => {
             expect(layout.finishAt).toBeGreaterThanOrEqual(last.at + FINISH_RUNWAY);
             // Building twice gives the same level
             expect(buildCampaignLayout(level, PATTERNS)).toEqual(layout);
+        }
+    });
+
+    test('no level reaches its first piece during the safe-start countdown, at any difficulty', () => {
+        const delay = Config.SAFE_START.FIRST_HAZARD_DELAY_MS / 1000;
+        const presets = Object.entries(Config.DIFFICULTY_PRESETS);
+        const reach = PLAY_PHYSICS.playerX + PLAY_PHYSICS.playerWidth;
+        for (const [, preset] of presets) {
+            // The constant Campaign.js sizes its opening runway with covers every preset
+            expect(delay * preset.safeStartMultiplier * preset.speedMultiplier).toBeLessThanOrEqual(SAFE_START_TRAVEL);
+        }
+        // Only the fast level needs more than the standard runway
+        expect(CAMPAIGN_LEVELS.filter(l => campaignStart(l) > CAMPAIGN_START).map(l => l.id)).toEqual(['ember-run']);
+        for (const level of CAMPAIGN_LEVELS) {
+            const first = buildCampaignLayout(level, PATTERNS).segments[0].at;
+            for (const [name, preset] of presets) {
+                const travelled = Math.max(...level.speed) * preset.speedMultiplier * delay * preset.safeStartMultiplier;
+                expect({ level: level.id, preset: name, clear: first - reach > travelled })
+                    .toEqual({ level: level.id, preset: name, clear: true });
+            }
         }
     });
 
@@ -178,6 +200,29 @@ describe('procedural levels are playable', () => {
                     speedMultiplier,
                     weatherAt: (distance) => generator.weatherIdAt(distance)
                 })
+            });
+            expect({ preset, blockedAt: result.blockedAt }).toEqual({ preset, blockedAt: null });
+        }
+    });
+
+    test('authored weather on a procedural level is the weather its segments are checked in', () => {
+        // A storm over the whole level makes every jump heavier than the generator's own weather would
+        const layout = validateLayout(
+            { mode: 'procedural', seed: 1, weather: [{ at: 0, length: 100000, type: 'storm' }] },
+            { knownChunks: Object.keys(PATTERNS) }
+        ).data;
+        const run = createLevelRun(layout, { ...CONTENT, distancePerLevel: 2000 });
+        const segments = run.track.due(55000);
+        expect(segments.length).toBeGreaterThan(20);
+        expect(run.weatherAt(29000)).toBe('storm');
+
+        for (const [preset, speedMultiplier] of PRESETS) {
+            const result = checkPlayable({
+                segments,
+                patterns: PATTERNS,
+                hazardIdsAt: (distance) => stageHazardIds(STAGES.filter(s => distance / 2000 + 1 >= s.levelStart).pop()),
+                until: 55000,
+                env: new ProgressionEnv({ stages: STAGES, speedMultiplier, weatherAt: run.weatherAt })
             });
             expect({ preset, blockedAt: result.blockedAt }).toEqual({ preset, blockedAt: null });
         }
