@@ -2,6 +2,8 @@ import { Game } from './Game.js';
 import { Config } from './Config.js';
 import { ErrorHandler } from './utils/ErrorHandler.js';
 import { assetManager } from './systems/AssetManager.js';
+import { campaignNumberFromSearch } from './level/Campaign.js';
+import { CampaignProgress } from './systems/CampaignProgress.js';
 
 /**
  * MAIN.js
@@ -24,7 +26,10 @@ async function init() {
         if (loadingOverlay) loadingOverlay.remove();
         
         // Instantiate and start the game
-        window.game = new Game();
+        // play.html?level=3 plays that curated level, if it has been unlocked
+        const requested = campaignNumberFromSearch(window.location.search);
+        const campaignLevel = requested && CampaignProgress.isUnlocked(requested) ? requested : null;
+        window.game = new Game({ campaignLevel });
     } catch (error)
     {
         const loadingOverlay = document.getElementById('loadingOverlay');

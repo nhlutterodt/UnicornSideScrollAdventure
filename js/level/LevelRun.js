@@ -2,6 +2,7 @@ import { createRunStreams } from './SeededRandom.js';
 import { LevelGenerator } from './LevelGenerator.js';
 import { LevelTrack } from './LevelTrack.js';
 import { createDefaultLayout } from './LevelLayout.js';
+import { frontAt } from './Weather.js';
 
 /**
  * level/LevelRun.js
@@ -19,13 +20,17 @@ import { createDefaultLayout } from './LevelLayout.js';
  * @param {Object} content.patterns - Pattern map (Config.PATTERNS)
  * @param {Array} content.stages - Stage list (Config.STAGES)
  * @param {number} content.distancePerLevel - Config.LEVEL_PROGRESSION.DISTANCE_PER_LEVEL
+ * @param {Object} [content.progression] - Speed progression for the generator's playability check (see PLAY_PROGRESSION)
  * @param {number|null} [seedOverride] - Forces a seed (e.g. a replay)
- * @returns {{ mode: string, seed: number, streams: Object, track: LevelTrack|null, layout: Object }}
+ * @returns {{ mode: string, seed: number, streams: Object, track: LevelTrack|null, layout: Object,
+ *             weatherAt: Function, finishAt: number|null }}
  */
 export function createLevelRun(layout, content = {}, seedOverride = null) {
     const resolved = layout || createDefaultLayout();
     const streams = createRunStreams(seedOverride ?? resolved.seed);
     const patterns = content.patterns || {};
+    // Weather layer: authored fronts first, then whatever a procedural track rolls.
+    const fronts = resolved.weather || [];
 
     const createGenerator = (startDistance) => new LevelGenerator({
         seed: streams.track.fork('generator'),
@@ -34,6 +39,8 @@ export function createLevelRun(layout, content = {}, seedOverride = null) {
         patternPool: resolved.patternPool,
         stages: content.stages || [],
         distancePerLevel: content.distancePerLevel,
+        progression: content.progression,
+        weather: fronts,
         startDistance: startDistance ?? undefined
     });
 
@@ -54,7 +61,18 @@ export function createLevelRun(layout, content = {}, seedOverride = null) {
         }
     }
 
-    return { mode, seed: streams.seed, streams, track, layout: resolved };
+    // The generator is given the authored fronts too, so it checks its segments in this same weather.
+    const weatherAt = (distance) => {
+        const front = frontAt(fronts, distance);
+        if (front) return front.type;
+        return track && track.generator ? track.generator.weatherIdAt(distance) : null;
+    };
+
+    return {
+        mode, seed: streams.seed, streams, track, layout: resolved,
+        weatherAt,
+        finishAt: Number.isFinite(resolved.finishAt) ? resolved.finishAt : null
+    };
 }
 
 /**
@@ -63,10 +81,13 @@ export function createLevelRun(layout, content = {}, seedOverride = null) {
  * @param {Object} layout - Validated layout
  * @param {Object} content - Same as createLevelRun
  * @param {number} length - World distance to generate
- * @returns {{ seed: number, segments: Object[] }} The seed used and the baked segments
+ * @returns {{ seed: number, segments: Object[], weather: Object[] }} The seed used, the baked
+ *          segments, and the weather fronts they were checked against
  */
 export function bakeProceduralSegments(layout, content, length) {
     const run = createLevelRun({ ...layout, mode: 'procedural' }, content);
     const segments = run.track.due(length).map(({ sequence, ...segment }) => segment);
-    return { seed: run.seed, segments };
+    // The generator proved these segments playable in this weather, so the weather is baked too
+    const weather = run.track.generator ? run.track.generator.frontsUntil(length).map(front => ({ ...front })) : [];
+    return { seed: run.seed, segments, weather };
 }

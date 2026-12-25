@@ -179,6 +179,10 @@ AbilityManager.registerItemHandler(Config.ITEM_TYPES.PHYSICS, function (target, 
     });
 });
 
+AbilityManager.registerItemHandler(Config.ITEM_TYPES.SCORE, function (target, itemData) {
+    eventManager.emit('SCORE_BONUS', { points: itemData.value || 1, reason: `item:${itemData.id}` });
+});
+
 AbilityManager.registerItemHandler(Config.ITEM_TYPES.WORLD, function (target, itemData) {
     if (itemData.modifier?.timeScale) {
         this.setTimeScale(itemData.modifier.timeScale, itemData.duration || 5, {

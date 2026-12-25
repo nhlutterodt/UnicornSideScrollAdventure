@@ -1,4 +1,4 @@
-import { LevelGenerator, stageAtDistance, MIN_FAIR_GAP } from './LevelGenerator.js';
+import { LevelGenerator, stageAtDistance, MIN_FAIR_GAP, STAR_ITEM } from './LevelGenerator.js';
 import { LevelTrack, CONTINUATION_GAP } from './LevelTrack.js';
 import { createLevelRun, bakeProceduralSegments } from './LevelRun.js';
 import { validateLayout } from './LevelLayout.js';
@@ -68,11 +68,51 @@ describe('LevelGenerator', () => {
     });
 
     test('single chunks keep their origin at the leftmost entity', () => {
-        const gen = make(21, { patternChance: 0, platformChance: 1, itemChance: 1 });
+        const gen = make(21, {
+            patternChance: 0, platformChance: 1, itemChance: 1,
+            breakableChance: 0, starChance: 0, bonusChance: 0
+        });
         gen.take(20).forEach(s => {
             expect(Math.min(...s.entities.map(e => e.dx))).toBe(0);
-            expect(s.entities.map(e => e.type).sort()).toEqual(['hazard', 'item', 'platform']);
+            // Terrain (solid or crumbling) + hazard + power-up, and nothing from the layers switched off.
+            // A chunk the fairness check rejected may fall back to a plain hazard or a star rest.
+            const allowed = ['hazard', 'item', 'platform', 'crumbling_platform'];
+            s.entities.forEach(e => expect(allowed).toContain(e.type));
         });
+    });
+
+    test('composes the other layers: destructibles, star trails and bonus portals', () => {
+        const gen = make(33, {
+            patternChance: 0, platformChance: 1, breakableChance: 0.5, starChance: 1, bonusChance: 1
+        });
+        const entities = gen.take(60).flatMap(s => s.entities);
+        const types = new Set(entities.map(e => e.type));
+        expect(types.has('breakable')).toBe(true);
+        expect(types.has('bonus_portal')).toBe(true);
+        expect(entities.some(e => e.type === 'item' && e.itemId === STAR_ITEM)).toBe(true);
+    });
+
+    test('rolls weather fronts from the stage pools, the same for the same seed', () => {
+        const stages = [{ levelStart: 1, name: 'Meadow', eligiblePatterns: [], weather: ['breeze', 'fog'] }];
+        const build = () => {
+            const gen = new LevelGenerator({ seed: 4, settings: { weatherChance: 1 }, patterns: {}, stages });
+            gen.take(80);
+            return gen.frontsUntil(20000);
+        };
+        const fronts = build();
+        expect(fronts.length).toBeGreaterThan(0);
+        expect(fronts).toEqual(build());
+        fronts.forEach(front => expect(['breeze', 'fog']).toContain(front.type));
+        const first = fronts[0];
+        expect(new LevelGenerator({ seed: 4, settings: { weatherChance: 1 }, patterns: {}, stages })
+            .weatherIdAt(first.at + 1)).toBe(first.type);
+    });
+
+    test('with weatherChance 0 the sky stays clear', () => {
+        const stages = [{ levelStart: 1, name: 'Meadow', eligiblePatterns: [], weather: ['breeze'] }];
+        const gen = new LevelGenerator({ seed: 4, settings: { weatherChance: 0 }, patterns: {}, stages });
+        gen.take(40);
+        expect(gen.frontsUntil(20000)).toEqual([]);
     });
 });
 
@@ -141,5 +181,38 @@ describe('createLevelRun', () => {
         const custom = validateLayout({ mode: 'custom', seed, segments }).data;
         const replay = createLevelRun(custom, CONTENT).track.due(15000).map(({ sequence, ...s }) => s);
         expect(replay).toEqual(segments);
+    });
+
+    test('authored fronts win over rolled weather, and a rolled front never overlaps one', () => {
+        const stages = [{ levelStart: 1, name: 'Meadow', eligiblePatterns: [], weather: ['updraft'] }];
+        const options = { seed: 9, settings: { weatherChance: 1 }, stages, fair: false };
+        const rolled = new LevelGenerator(options).frontsUntil(40000);
+        const target = rolled[2];
+        const authored = [{ at: target.at + 100, length: 600, type: 'storm' }];
+
+        const generator = new LevelGenerator({ ...options, weather: authored });
+        expect(generator.weatherIdAt(target.at + 150)).toBe('storm');
+        // The rolled front that would have overlapped is dropped whole; the others are untouched
+        expect(generator.weatherIdAt(target.at + 50)).toBeNull();
+        expect(generator.frontsUntil(40000)).toEqual(
+            [...rolled.filter(front => front !== target), ...authored].sort((a, b) => a.at - b.at)
+        );
+    });
+
+    test('baking keeps the weather the level was checked against', () => {
+        const stages = [{ levelStart: 1, name: 'Meadow', eligiblePatterns: [], weather: ['updraft'] }];
+        const content = { patterns: {}, stages, distancePerLevel: 2000 };
+        const layout = validateLayout({ mode: 'procedural', seed: 9, generator: { weatherChance: 1 } }).data;
+        const procedural = createLevelRun(layout, content);
+        const { seed, segments, weather } = bakeProceduralSegments(layout, content, 15000);
+        expect(weather.length).toBeGreaterThan(0);
+
+        const custom = createLevelRun(validateLayout({ mode: 'custom', seed, segments, weather }).data, content);
+        for (const front of weather) {
+            expect(custom.weatherAt(front.at + 10)).toBe('updraft');
+            expect(procedural.weatherAt(front.at + 10)).toBe('updraft');
+        }
+        expect(custom.weatherAt(0)).toBeNull();
+        expect(custom.finishAt).toBeNull();
     });
 });

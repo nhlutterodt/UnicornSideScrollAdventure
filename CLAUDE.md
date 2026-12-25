@@ -61,7 +61,7 @@ Collision uses bitflag layers/masks (`js/utils/PhysicsUtils.js`, `CollisionLayer
 
 ### Event bus, not direct calls
 
-`js/systems/EventManager.js` exports a singleton `eventManager` used pervasively for cross-system signaling instead of direct method calls: `ITEM_PICKED_UP`, `SCORE_CHANGED`, `HIGH_SCORE_CHANGED`, `STAGE_CHANGED`, `LEVEL_UP`, `ABILITY_APPLIED`, `VIEWPORT_RESIZED`, `LIFE_CHANGED`, `CONFIG_LOADED`, `SAFE_START_TICK`, `SAFE_START_END`. When tracing "what happens when X," search for an `eventManager.on(...)` subscription before assuming a direct call exists. Notably, `Item`/`Player` never call `AbilityManager` directly on pickup — they emit `ITEM_PICKED_UP` and `AbilityManager.init()` subscribes to it.
+`js/systems/EventManager.js` exports a singleton `eventManager` used pervasively for cross-system signaling instead of direct method calls: `ITEM_PICKED_UP`, `SCORE_CHANGED`, `HIGH_SCORE_CHANGED`, `STAGE_CHANGED`, `LEVEL_UP`, `ABILITY_APPLIED`, `VIEWPORT_RESIZED`, `LIFE_CHANGED`, `CONFIG_LOADED`, `SAFE_START_TICK`, `SAFE_START_END`, `SCORE_BONUS`, `ENVIRONMENT_DESTROYED`, `BONUS_PORTAL_ENTERED`, `BONUS_ROOM_STARTED`/`BONUS_ROOM_ENDED`, `WEATHER_CHANGED`, `LEVEL_FINISHED`. When tracing "what happens when X," search for an `eventManager.on(...)` subscription before assuming a direct call exists. Notably, `Item`/`Player` never call `AbilityManager` directly on pickup — they emit `ITEM_PICKED_UP` and `AbilityManager.init()` subscribes to it.
 
 ### Power-ups and pickups - extension points
 
@@ -98,10 +98,14 @@ Both the character customizer and level studio use a shared profile system with 
 
 ### Level design: procedural and custom levels (`js/level/`)
 
+Levels are built in **layers** (terrain, hazards, destructibles, pickups, bonus portals, plus weather fronts) and every generated or curated level is checked by a **playability solver** (`js/level/Playability.js`): the procedural generator re-rolls any segment the solver cannot get through at easy, normal and hard, and `js/level/Campaign.test.js` fails if one of the ten campaign levels (`js/level/Campaign.js`, `play.html?level=N`) or a stage's pattern pool is not beatable. The solver mirrors `Player.update`/`CollisionSystem` and `LevelSystem`'s speed model; `Playability.test.js` pins its constants to `Config` and the entity classes, so change physics there too.
+
 A level profile's `data.layout` (schema v2) picks `endless`, `procedural` (seeded generator) or `custom` (authored segments). All three share one runtime format, segments `{ at, chunk }` / `{ at, entities }` placed by world distance, and one placement format shared with `patterns.json` (`js/level/LevelEntities.js`). `LevelSystem._startRun()` builds `level.run` (seed, per-spawner random streams, track) via `createLevelRun`; `TrackSpawner` plays the track and the classic hazard/platform spawners stand down while it is active. Spawners draw randomness from `context.rng` streams, not `Math.random`, so a seed reproduces a run. Level Studio authoring lives in `js/level-studio/LayoutEditor.js`. Full reference: [docs/level_design.md](docs/level_design.md).
 
 ### Known gotchas
 
+- **Damage is by collision layer, not entity type**: `Player.onCollision` hurts on any `OBSTACLE`-layer entity that is not `isFlung`. (It used to check `entityType === 'obstacle'`, so ice spikes, lava geysers and neon barriers were harmless.) An entity with a `smash(cause)` method is destructible.
+- **Game states** are `START`, `PLAYING`, `GAMEOVER` and `LEVEL_COMPLETE` (a level with a finish line was beaten). New overlays need a `data-state` rule in `css/game.css` and a control pack in `Config.CONTROLS.packs`.
 - **`LogOverlay`** is always instantiated by `Game.js` and defaults to visible regardless of `Config.DEBUG`, rendering at `z-index: 9999`, bottom-right, 500px wide - wide enough to cover most of a narrow/mobile viewport. New bottom-of-screen UI needs a higher `z-index` or it will silently become unclickable.
 - **Playwright specs live in `tests/`** (`*.integration.spec.js`, `*.regression.spec.js`). Jest ignores them by file name; do not name a unit test that way.
 - **`logger.error()` logs through `console.error`**, so a Playwright test that asserts "no console errors" will fail on any handled failure (e.g. corrupt storage). Assert on `pageerror` when a test deliberately feeds bad data.

@@ -24,6 +24,63 @@
         { "type": "platform", "dx": 150, "dy": -100, "width": 100 },
         { "type": "hazard", "dx": 400, "dy": 0, "width": 200 }
       ]
+    },
+    "hop_pair": {
+      "durationOffset": 900,
+      "entities": [
+        { "type": "hazard", "dx": 0, "dy": 0 },
+        { "type": "hazard", "dx": 430, "dy": 0 },
+        { "type": "item", "itemId": "star_bit", "dx": 215, "dy": -60 }
+      ]
+    },
+    "star_arc": {
+      "durationOffset": 500,
+      "entities": [
+        { "type": "item", "itemId": "star_bit", "dx": 0, "dy": -70 },
+        { "type": "item", "itemId": "star_bit", "dx": 60, "dy": -120 },
+        { "type": "item", "itemId": "star_bit", "dx": 120, "dy": -150 },
+        { "type": "item", "itemId": "star_bit", "dx": 180, "dy": -120 },
+        { "type": "item", "itemId": "star_bit", "dx": 240, "dy": -70 }
+      ]
+    },
+    "crate_stack": {
+      "durationOffset": 700,
+      "entities": [
+        { "type": "breakable", "dx": 0, "dy": 0 },
+        { "type": "breakable", "dx": 0, "dy": -50 },
+        { "type": "item", "itemId": "star_bit", "dx": 140, "dy": -60 },
+        { "type": "item", "itemId": "star_bit", "dx": 200, "dy": -60 }
+      ]
+    },
+    "crumble_bridge": {
+      "durationOffset": 1100,
+      "entities": [
+        { "type": "platform", "dx": 0, "dy": -70, "width": 160 },
+        { "type": "obstacle", "dx": 200, "dy": 0, "width": 230, "height": 40 },
+        { "type": "crumbling_platform", "dx": 220, "dy": -110, "width": 150 },
+        { "type": "platform", "dx": 440, "dy": -70, "width": 160 },
+        { "type": "item", "itemId": "star_bit", "dx": 280, "dy": -170 }
+      ]
+    },
+    "pad_launch": {
+      "durationOffset": 1300,
+      "entities": [
+        { "type": "jump_pad", "dx": 0, "dy": 0 },
+        { "type": "obstacle", "dx": 230, "dy": 0, "width": 260, "height": 50 },
+        { "type": "item", "itemId": "star_bit", "dx": 200, "dy": -260 },
+        { "type": "item", "itemId": "star_bit", "dx": 300, "dy": -330 },
+        { "type": "item", "itemId": "star_bit", "dx": 400, "dy": -330 },
+        { "type": "item", "itemId": "star_bit", "dx": 500, "dy": -260 }
+      ]
+    },
+    "bonus_perch": {
+      "durationOffset": 1000,
+      "entities": [
+        { "type": "platform", "dx": 0, "dy": -90, "width": 170 },
+        { "type": "platform", "dx": 240, "dy": -180, "width": 150 },
+        { "type": "hazard", "dx": 190, "dy": 0 },
+        { "type": "bonus_portal", "dx": 295, "dy": -250 }
+      ]
     }
   }
 }

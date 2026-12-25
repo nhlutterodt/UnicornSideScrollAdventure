@@ -61,3 +61,10 @@
 .game-viewport[data-state="GAMEOVER"] .start-screen {
     display: none;
 }
+
+.game-viewport[data-state="START"] .level-complete-screen,
+.game-viewport[data-state="GAMEOVER"] .level-complete-screen,
+.game-viewport[data-state="LEVEL_COMPLETE"] .start-screen,
+.game-viewport[data-state="LEVEL_COMPLETE"] .game-over-screen {
+    display: none;
+}

@@ -152,8 +152,14 @@ export class Player extends Entity {
     }
 
     onCollision(other, particles, context) {
-        if (other.entityType === 'obstacle') {
+        // Every hazard hurts (obstacles, ice spikes, lava geysers, neon barriers,
+        // breakable blocks), not only the 'obstacle' type. A hazard flung away by
+        // a roar is debris and no longer does.
+        const isHazard = (other.collisionLayer & CollisionLayers.OBSTACLE) !== 0 && !other.isFlung;
+        if (isHazard) {
             if (this.invincibleTimer > 0) {
+                // Charging through a breakable block while invincible smashes it
+                if (typeof other.smash === 'function') other.smash('charge');
                 logger.game(VerbosityLevel.HIGH, 'Player', '🛡️ Invincible - obstacle ignored');
                 return;
             }

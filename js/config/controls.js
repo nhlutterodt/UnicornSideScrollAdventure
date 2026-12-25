@@ -20,6 +20,13 @@ export const CONTROLS_CONFIG = {
             ariaLabel: 'Start new game',
             variant: 'primary'
         },
+        replayLevel: {
+            id: 'replayLevel',
+            label: 'Play Again',
+            icon: '↻',
+            ariaLabel: 'Play this level again',
+            variant: 'primary'
+        },
         jump: {
             id: 'jump',
             label: 'Space',
@@ -59,7 +66,8 @@ export const CONTROLS_CONFIG = {
     packs: {
         START: ['startGame'],
         PLAYING: ['jump', 'cycleLeft', 'useAbility', 'cycleRight'],
-        GAMEOVER: ['retryGame']
+        GAMEOVER: ['retryGame'],
+        LEVEL_COMPLETE: ['replayLevel']
     },
     rules: {
         compactViewportPx: 900,

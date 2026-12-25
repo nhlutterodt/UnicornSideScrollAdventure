@@ -107,9 +107,25 @@ export const GAMEPLAY_CONFIG = {
         LIFE: 'life',
         PHYSICS: 'physics',
         INVINCIBILITY: 'invincibility',
-        WORLD: 'world' // Affects the entire world/time
+        WORLD: 'world', // Affects the entire world/time
+        SCORE: 'score'  // Adds `value` points (star bits)
     },
     ITEM_SPAWN_INTERVAL: 8.0,
+
+    // --- Environment destruction (entities/Breakable.js, DestructionSystem.js) ---
+    DESTRUCTION: {
+        POINTS: 3,
+        LOOT_ITEM: 'star_bit',
+        LOOT_COUNT: 2
+    },
+
+    // --- Bonus rooms (entered through a bonus_portal) ---
+    BONUS_ROOM: {
+        LENGTH: 2200,          // World distance the room lasts
+        EXIT_CLEARANCE: 350,   // Hazard-free runway after it ends
+        STAR_SPACING: 110,     // Distance between star bits
+        REWARD_ITEM: 'invincibility_star'
+    },
 
     // --- Spawning Logic ---
     SPAWN_INTERVAL_MIN: 1.0,   

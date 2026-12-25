@@ -26,6 +26,8 @@
                 <div id="abilityHint" class="ability-hint hidden" aria-hidden="true">E Use &middot; Q/R Cycle</div>
             </div>
             <ul id="activeEffects" class="active-effects" aria-label="Active power-ups"></ul>
+            <div id="levelProgress" class="level-progress hidden" role="progressbar" aria-label="Level progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+            <div id="hudBanner" class="hud-banner" role="status" aria-live="polite"></div>
             <div id="safeStartCountdown" class="safe-start-countdown hidden" role="status" aria-live="polite"></div>
 
             <canvas id="gameCanvas" class="game-canvas">
@@ -35,7 +37,11 @@
             <!-- Start Screen -->
             <section id="startScreen" class="overlay start-screen">
                 <h1 class="ui-text">🦄 Unicorn Magic Run</h1>
-                <p class="ui-text">Jump over the dark crystals!</p>
+                <p id="levelTitle" class="ui-text level-title">Endless Run</p>
+                <p id="levelBlurb" class="ui-text">Jump over the dark crystals!</p>
+                <nav class="level-nav" aria-label="Levels">
+                    <ul id="levelSelect" class="level-select"></ul>
+                </nav>
                 <a href="customize.html" class="studio-link">Unicorn Studio &rarr;</a>
                 <a href="education.html" class="studio-link">My Homework &amp; Study Space &rarr;</a>
                 <p class="ui-text ui-subtext">Use controls below to begin</p>
@@ -47,7 +53,18 @@
                 <h1 class="ui-text">Magic Faded!</h1>
                 <p id="finalScore" class="ui-text">Score: 0</p>
                 <p id="gameOverHighScore" class="ui-text final-high-score">High Score: 0</p>
+                <a href="play.html" class="studio-link">All levels &rarr;</a>
                 <a href="customize.html" class="studio-link">Unicorn Studio &rarr;</a>
+            </section>
+
+            <!-- Level Complete Screen -->
+            <section id="levelCompleteScreen" class="overlay level-complete-screen">
+                <h1 class="ui-text">🏁 Level Complete!</h1>
+                <p id="levelCompleteName" class="ui-text level-title"></p>
+                <p id="levelCompleteScore" class="ui-text">Score: 0</p>
+                <p id="levelCompleteNote" class="ui-text ui-subtext" role="status"></p>
+                <a id="nextLevelLink" href="play.html" class="studio-link next-level-link">Next level &rarr;</a>
+                <a href="play.html" class="studio-link">All levels &rarr;</a>
             </section>
         </section>
 

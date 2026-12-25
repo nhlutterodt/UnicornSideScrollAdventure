@@ -33,6 +33,8 @@ export class Item extends Entity {
         this.vy = 0;
         this.vx = 0;
         this.isGrounded = false;
+        // Floating pickups (star bits) hang where the level put them
+        this.floats = Boolean(itemData && itemData.float);
 
         // Physics
         this.collisionLayer = CollisionLayers.ITEM;
@@ -70,7 +72,7 @@ export class Item extends Entity {
         }
         
         // Gravity
-        if (!this.isGrounded) {
+        if (!this.isGrounded && !this.floats) {
             const worldGravityMod = worldModifiers?.gravityMultiplier || 1.0;
             this.vy += config.GRAVITY * worldGravityMod * dt;
         }

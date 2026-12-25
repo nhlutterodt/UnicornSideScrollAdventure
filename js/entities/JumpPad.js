@@ -12,9 +12,16 @@ import { logger, VerbosityLevel } from '../utils/Logger.js';
 export class JumpPad extends Entity {
     static poolable = true;
 
+    // Taller than the player's collision padding (10), so a player standing on
+    // the same surface overlaps the pad. At 10 it could never trigger.
+    static WIDTH = 40;
+    static HEIGHT = 16;
+    // Jump force multiplier. 1.7 peaks around 400px, still on screen.
+    static BOOST = 1.7;
+
     constructor(x, y) {
         // A low, wide rectangle
-        super(x, y - 10, 40, 10, 'jump_pad');
+        super(x, y - JumpPad.HEIGHT, JumpPad.WIDTH, JumpPad.HEIGHT, 'jump_pad');
         this._configure();
     }
 
@@ -22,7 +29,7 @@ export class JumpPad extends Entity {
      * Called by EntityPool when reusing a freed instance instead of `new`-ing one.
      */
     revive(x, y) {
-        this.reviveBase(x, y - 10, 40, 10);
+        this.reviveBase(x, y - JumpPad.HEIGHT, JumpPad.WIDTH, JumpPad.HEIGHT);
         this._configure();
     }
 
@@ -35,7 +42,7 @@ export class JumpPad extends Entity {
         this.isActivated = false;
 
         // The bounciness multiplier applied to the standard jump
-        this.boostMultiplier = 2.5;
+        this.boostMultiplier = JumpPad.BOOST;
     }
 
     activate() {
