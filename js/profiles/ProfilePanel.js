@@ -1,4 +1,5 @@
 import { Dom } from '../utils/Dom.js';
+import { MAX_PROFILE_NAME_LENGTH } from './ProfileStore.js';
 
 /**
  * ProfilePanel.js
@@ -32,11 +33,11 @@ export class ProfilePanel {
         const panel = Dom.create('div', 'profile-management');
         panel.innerHTML = `
             <div class="control-group">
-                <label class="control-label">Profile Name</label>
-                <input type="text" id="${id('profileNameInput')}" placeholder="Enter profile name" />
+                <label class="control-label" for="${id('profileNameInput')}">Profile Name</label>
+                <input type="text" id="${id('profileNameInput')}" placeholder="Enter profile name" maxlength="${MAX_PROFILE_NAME_LENGTH}" />
             </div>
             <div class="control-group">
-                <label class="control-label">Profiles</label>
+                <label class="control-label" for="${id('profileList')}">Profiles</label>
                 <select id="${id('profileList')}"></select>
             </div>
             <div class="action-bar profile-actions">

@@ -1,4 +1,4 @@
-import { DEFAULT_PROFILE_ID } from './ProfileStore.js';
+import { DEFAULT_PROFILE_ID, validateProfileName } from './ProfileStore.js';
 import { ProfilePanel } from './ProfilePanel.js';
 import { flashButton } from '../utils/ButtonFeedback.js';
 
@@ -54,20 +54,20 @@ export class ProfileController {
 
     /**
      * Save the editor's current data into the active profile.
-     * @returns {boolean} true if there was an active profile to save to
+     * @returns {boolean} true if the profile was written to storage
      */
     saveActive() {
         if (!this.store.activeId) return false;
         this.store.put(this.store.activeId, this.editor.getData());
-        this.store.persist();
-        return true;
+        return this.store.persist();
     }
 
     /** Save the editor's current data as a new (or overwritten) named profile. */
     saveAs() {
         const name = this.panel.getName();
-        if (!name) {
-            alert('Please enter a profile name');
+        const nameProblem = validateProfileName(name);
+        if (nameProblem) {
+            alert(nameProblem);
             return;
         }
 
@@ -77,12 +77,16 @@ export class ProfileController {
 
         this.store.put(name, this.editor.getData());
         this.store.activeId = name;
-        this.store.persist();
+        const saved = this.store.persist();
 
         this.refreshList();
         this.panel.setSelected(name);
         this.panel.setName(name);
 
+        if (!saved) {
+            alert('Could not save the profile: browser storage is unavailable or full.');
+            return;
+        }
         if (this.editor.onProfileSaved) this.editor.onProfileSaved();
     }
 
@@ -129,10 +133,15 @@ export class ProfileController {
         flashButton(this.panel.deleteBtn, 'Deleted!', { restoreText: 'Delete' });
     }
 
-    /** Switch back to the 'default' profile. */
+    /**
+     * Put the 'default' profile back to its factory data and switch to it.
+     * Edits are auto-saved into the active profile, so without this the
+     * original defaults could never be recovered. Named profiles are untouched.
+     */
     resetToDefault() {
         if (!confirm(this.confirmText.reset)) return;
 
+        this.store.resetDefault();
         this.store.activeId = DEFAULT_PROFILE_ID;
         this._show(DEFAULT_PROFILE_ID);
         this.store.persist();

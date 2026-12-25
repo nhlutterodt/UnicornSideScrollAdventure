@@ -146,6 +146,16 @@ class Logger {
     }
 
     /**
+     * Log error message (always shown). Error paths across the game call this,
+     * so it must exist: a missing method here turns every handled failure
+     * (corrupt storage, failed asset load) into an unhandled TypeError.
+     */
+    error(module, message, ...args) {
+        console.error(`[${module}] ${message}`, ...args);
+        this.notifyListeners('ERROR', module, message, args.length > 0 ? args : null);
+    }
+
+    /**
      * Log gameplay event with verbosity filtering
      * @param {number} requiredLevel - Minimum verbosity level
      * @param {string} module - Module name

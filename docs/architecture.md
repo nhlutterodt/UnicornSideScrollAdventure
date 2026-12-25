@@ -128,7 +128,7 @@ All entities extend `Entity` (`js/core/Entity.js`) directly or via a subclass; c
 
 ## Factories (`js/factories/`)
 
-Only `Player` is built through a factory — everything else (`SpawnManager`, `LevelUtils`) constructs entities with a bare `new`. `PlayerFactory` loads/creates the persisted outfit from the active character profile (with fallback chain: new profile system → legacy `current_outfit` → hardcoded defaults) and exposes `create()`, `createWithOutfit()`, `createDefault()`, and `getDefaultOutfit()`.
+Only `Player` is built through a factory — everything else (`SpawnManager`, `LevelUtils`) constructs entities with a bare `new`. `PlayerFactory` loads the outfit from the active character profile through `loadActiveProfileData()` (fallback chain: active profile → `default` profile → any profile → legacy `current_outfit` → hardcoded defaults; every path is validated, so the player always receives a plain `{ body, mane, accessory, trail }`) and exposes `create()`, `createWithOutfit()`, `createDefault()`, and `getDefaultOutfit()`.
 
 ## Profile System (`js/ProfileSchemas.js`)
 
@@ -159,7 +159,8 @@ Both the character customizer and level studio use a shared profile system defin
 ```
 editor UI → in-memory form state → validateCharacterData/validateLevelData
 → createProfile (versioned wrapper) → Storage.save → active profile ID
-→ PlayerFactory._loadActiveOutfit() / LevelSystem._loadActiveLevelConfig()
+→ loadActiveProfileData() (js/profiles/ProfileStore.js), called by
+  PlayerFactory._loadActiveOutfit() / LevelSystem._loadActiveLevelConfig()
 → validated, cloned runtime data → Player / LevelSystem
 ```
 

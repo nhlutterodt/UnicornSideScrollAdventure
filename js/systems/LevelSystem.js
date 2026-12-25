@@ -6,11 +6,8 @@ import { Config } from '../Config.js';
 import { logger, VerbosityLevel } from '../utils/Logger.js';
 import { eventManager } from './EventManager.js';
 import { Storage } from './Storage.js';
-import {
-    LEVEL_DEFAULTS,
-    validateLevelData,
-    unwrapProfileData
-} from '../ProfileSchemas.js';
+import { LEVEL_PROFILE_KEYS, validateLevelData } from '../ProfileSchemas.js';
+import { loadActiveProfileData } from '../profiles/ProfileStore.js';
 import { createLevelRun } from '../level/LevelRun.js';
 
 function lerp(a, b, t) {
@@ -112,27 +109,17 @@ export class LevelSystem {
 
     /**
      * Load the active level config from the profile system, with fallback chain:
-     * 1. Active level profile (new system)
+     * 1. Active level profile (falling back to 'default', then any profile)
      * 2. Old single levelConfig key (migration path)
      * 3. Hardcoded defaults
      * @returns {Object|null} Level config or null if none
      * @private
      */
     _loadActiveLevelConfig() {
-        // Try new profile system first
-        const profiles = Storage.load('levelProfiles', null);
-        if (profiles) {
-            const activeId = Storage.load('activeLevelProfile', 'default');
-            if (profiles[activeId]) {
-                logger.debug('LevelSystem', `Loaded active level profile: ${activeId}`);
-                return unwrapProfileData(profiles[activeId], validateLevelData, LEVEL_DEFAULTS);
-            }
-            // Active profile missing, try first available
-            const firstKey = Object.keys(profiles)[0];
-            if (firstKey && profiles[firstKey]) {
-                logger.warn('LevelSystem', `Active level profile "${activeId}" not found, using "${firstKey}"`);
-                return unwrapProfileData(profiles[firstKey], validateLevelData, LEVEL_DEFAULTS);
-            }
+        const active = loadActiveProfileData({ ...LEVEL_PROFILE_KEYS, validate: validateLevelData });
+        if (active) {
+            logger.debug('LevelSystem', `Loaded active level profile: ${active.id}`);
+            return active.data;
         }
 
         // Fall back to old single levelConfig key

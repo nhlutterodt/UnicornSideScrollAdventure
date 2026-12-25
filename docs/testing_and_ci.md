@@ -17,6 +17,11 @@ This project has no build step and no ESLint — quality is enforced through a m
   - `js/systems/RenderSystem.test.js` — the registry-version-driven draw-order cache (no re-sort/reallocation when nothing spawned/despawned).
   - `js/systems/CollisionSystem.test.js` — the O(n²) collision entity-count budget warning (edge-triggered, not spammed every frame).
   - `js/ProfileSchemas.test.js` — schema defaults, valid/invalid data round-trips, malformed JSON, unknown fields, version migration, profile wrapping/unwrapping, and character/level profile creation. 34 tests covering both character and level schemas.
+  - `js/profiles/ProfileStore.test.js` — profile persistence: fresh storage, corrupt payloads (null, string, array, malformed JSON), repair of broken entries, reserved ids, active-selection fallback, save/reload, delete, `resetDefault()`, failed writes, and `loadActiveProfileData()` (the reader the game uses).
+  - `js/profiles/ProfileController.test.js` — the editor workflow in jsdom: Save As, name validation, storage-full feedback, delete-active fallback, protected default, Reset to Default.
+  - `js/factories/PlayerFactory.test.js` — the active character profile becomes the player's outfit and appearance; per-run isolation; deleted, stale and corrupt profiles; legacy `current_outfit`.
+  - `js/systems/LevelSystem.test.js` also covers the active level profile: stage-1 look, run layout, switching profiles between runs, and corrupt or invalid level storage.
+  - `js/utils/Logger.test.js` — `logger.error()` exists and the error paths that depend on it (`ErrorHandler` fatal, `Storage.load()` on malformed JSON) report instead of throwing.
 
 **`ScoreManager.test.js`'s test-isolation bug is fixed.** It previously had 3 known-failing tests because its `captureEvents()` helper (called in `beforeEach`) monkey-patched `eventManager.emit`, but `restoreEvents()` (called in `afterEach`) only reset the `capturedEvents` object — it never restored the original `emit`. Since `eventManager` is a singleton, each test's `beforeEach` wrapped whatever the *previous* test already wrapped, so by the 3rd+ test a single `addPoints()` call fired through several stacked wrapper layers, inflating the captured-event counts. The fix: `captureEvents()`/`restoreEvents()` now capture the true original `emit` once, at module scope, before any test runs, and restore to that same reference — not to whatever the previous test left behind. All 26 tests in the file pass.
 
@@ -24,15 +29,18 @@ This project has no build step and no ESLint — quality is enforced through a m
 
 - Config: [`playwright.config.js`](../playwright.config.js) — `testDir: './tests'`, project `integration` matches `*.integration.spec.js`, runs against Desktop Chrome, `baseURL: http://localhost:8081`. A `webServer` block runs `python -m http.server 8081` and waits for it to respond before tests start, and tears it down after — `reuseExistingServer: !process.env.CI` means it reuses a server you already have running locally, but always starts a fresh one in CI. This means `npm run test:integration`/`test:regression` no longer require a server to be started manually first, in CI or locally.
 - Run: `npm run test:integration`.
-- Spec: `tests/smoke.integration.spec.js` — page loads with no console/page errors, the canvas actually paints pixels (not just "exists in the DOM" — polls via `page.waitForFunction` since the first paint happens inside `GameLoop`'s `requestAnimationFrame` loop, which only starts once `Game.init()` finishes), and starting a run flips `#gameContainer`'s `data-state` to `PLAYING` with no errors.
+- Specs: `tests/home.integration.spec.js` (home routing), `tests/hazards.integration.spec.js` (spawning and hazard interactions), `tests/profiles.integration.spec.js` (see below) and `tests/smoke.integration.spec.js` — page loads with no console/page errors, the canvas actually paints pixels (not just "exists in the DOM" — polls via `page.waitForFunction` since the first paint happens inside `GameLoop`'s `requestAnimationFrame` loop, which only starts once `Game.init()` finishes), and starting a run flips `#gameContainer`'s `data-state` to `PLAYING` with no errors.
 
 **This closes a real (not just hygienic) gap**: before this spec existed, `npm run test:integration` failed outright with `Error: No tests found` (exit code 1) — confirmed by running it directly — meaning the "blocking" integration step in CI was likely already red on `main`, not silently passing. `playwright.config.js` was added pointing at `./tests` in the same commit that introduced the CI pipeline, but the directory and specs were never committed until now.
+
+`tests/profiles.integration.spec.js` drives the real editors and the real game: an outfit saved in `customize.html` survives a reload, is highlighted in the controls and is worn by the player on every run; Reset to Default and delete fall back to the default outfit; a procedural level saved in `level-customize.html` is the level `play.html` runs, with the same seed each run; and corrupt profile storage cannot stop the game or either editor from opening. The corrupt-storage tests assert on `pageerror` only, because handled failures are logged with `console.error`.
 
 ### 3. Regression/visual tests (Playwright)
 
 - Same `playwright.config.js`, project `regression` matches `*.regression.spec.js` (also under `./tests`).
 - Run: `npm run test:regression`.
-- In CI this step is deliberately **non-blocking** (see below). No `*.regression.spec.js` files exist yet — visual regression baselines are a separate, larger effort than the smoke coverage added above, so `test:regression` still fails locally with "No tests found"; only the `|| echo ...` fallback in CI keeps it from failing the build.
+- Spec: `tests/smoke.regression.spec.js` (hybrid controls across START, PLAYING and GAMEOVER). There are no screenshot baselines yet.
+- In CI this step is deliberately **non-blocking** (see below): the `|| echo ...` fallback keeps a regression failure from failing the build.
 
 ## Custom Standards/Lint Scripts (`scripts/`)
 
@@ -75,7 +83,7 @@ Plain Node ES modules, no ESLint involved. **These were CommonJS (`require`/`mod
 ```bash
 npm run test:unit          # Jest unit tests
 npm run test:integration   # Playwright integration tests (tests/smoke.integration.spec.js) - auto-starts/stops the static server
-npm run test:regression    # Playwright regression tests (needs tests/*.regression.spec.js - none yet) - auto-starts/stops the static server
+npm run test:regression    # Playwright regression tests (tests/*.regression.spec.js) - auto-starts/stops the static server
 npm test                   # standards + patterns + imports + identifiers + escape-sequence + file-size checks
 npm run test:console       # console.* usage check (not part of `npm test` or CI)
 ```

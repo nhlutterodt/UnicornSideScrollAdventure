@@ -23,6 +23,20 @@ import { LAYOUT_DEFAULTS, validateLayout } from './level/LevelLayout.js';
  * - activeLevelProfile: string (profile id)
  */
 
+// --- Storage keys ---
+// One definition, shared by the editors (ProfileStore) and the game runtime
+// (PlayerFactory, LevelSystem), so they can never read different keys.
+
+export const CHARACTER_PROFILE_KEYS = Object.freeze({
+    profilesKey: 'characterProfiles',
+    activeKey: 'activeCharacterProfile'
+});
+
+export const LEVEL_PROFILE_KEYS = Object.freeze({
+    profilesKey: 'levelProfiles',
+    activeKey: 'activeLevelProfile'
+});
+
 // --- Character Profile Schema ---
 
 export const CHARACTER_SCHEMA_VERSION = 1;

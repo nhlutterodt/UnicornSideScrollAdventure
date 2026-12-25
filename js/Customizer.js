@@ -8,6 +8,7 @@ import { ProfileStore } from './profiles/ProfileStore.js';
 import { ProfileController } from './profiles/ProfileController.js';
 import {
     CHARACTER_DEFAULTS,
+    CHARACTER_PROFILE_KEYS,
     CHARACTER_SCHEMA_VERSION,
     validateCharacterData,
     migrateCharacterProfile
@@ -20,8 +21,7 @@ import {
  */
 export function createCharacterProfileStore() {
     return new ProfileStore({
-        profilesKey: 'characterProfiles',
-        activeKey: 'activeCharacterProfile',
+        ...CHARACTER_PROFILE_KEYS,
         defaults: CHARACTER_DEFAULTS,
         schemaVersion: CHARACTER_SCHEMA_VERSION,
         validate: validateCharacterData,
@@ -30,8 +30,8 @@ export function createCharacterProfileStore() {
             const oldOutfit = Storage.load('current_outfit');
             if (oldOutfit && Object.keys(stored).length === 0) {
                 stored['default'] = migrateCharacterProfile('default', oldOutfit);
-                Storage.save('characterProfiles', stored);
-                Storage.save('activeCharacterProfile', 'default');
+                Storage.save(CHARACTER_PROFILE_KEYS.profilesKey, stored);
+                Storage.save(CHARACTER_PROFILE_KEYS.activeKey, 'default');
             }
         }
     });
@@ -65,10 +65,7 @@ export class Customizer {
             container: document.querySelector('.controls-section'),
             editor: {
                 getData: () => this.readOutfit(),
-                applyData: (outfit) => {
-                    this.applyOutfit(outfit);
-                    this.syncUIToOutfit(outfit);
-                },
+                applyData: (outfit) => this.applyOutfit(outfit),
                 onProfileSaved: () => flashButton(this.saveBtn, '✨ Profile Saved! ✨', { restoreText: 'Save Outfit' })
             },
             confirmText: { reset: 'Reset to default outfit?' }
@@ -142,66 +139,32 @@ export class Customizer {
     }
 
     /**
-     * Update the preview with an outfit
-     * @param {Object} outfit - The outfit to apply
+     * Show an outfit in the preview and highlight its options in the controls.
+     * @param {Object} outfit - { body, mane, accessory, trail }
      */
     applyOutfit(outfit) {
-        Object.entries(outfit).forEach(([key, val]) => {
-            this.updateState(key, val);
-
-            // Sync UI state
-            const selector = `[data-${key}="${val}"], [data-name="${val}"]`;
-            const el = document.querySelector(selector);
-            if (el && (el.classList.contains('color-dot') || el.classList.contains('acc-item'))) {
-                const container = el.parentElement;
-                if (container) {
-                    container.querySelectorAll('.color-dot, .acc-item').forEach(i => i.classList.remove('active'));
-                }
-                el.classList.add('active');
-            }
-        });
+        Object.entries(outfit).forEach(([key, val]) => this.updateState(key, val));
+        this.syncUIToOutfit(outfit);
     }
 
     /**
-     * Sync UI controls to match an outfit (for loading profiles)
+     * Highlight the option matching each outfit field. Each field only touches
+     * its own group, so setting the trail never clears the headwear highlight.
      * @param {Object} outfit - The outfit to sync to
      */
     syncUIToOutfit(outfit) {
-        // Body color
-        if (outfit.body) {
-            const bodyEl = this.bodyOptions.querySelector(`[data-name="${outfit.body}"]`);
-            if (bodyEl) {
-                this.bodyOptions.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
-                bodyEl.classList.add('active');
-            }
-        }
+        const options = [
+            this.bodyOptions && this.bodyOptions.querySelector(`[data-name="${outfit.body}"]`),
+            this.maneOptions && this.maneOptions.querySelector(`[data-name="${outfit.mane}"]`),
+            document.querySelector(`.acc-item[data-acc="${outfit.accessory}"]`),
+            document.querySelector(`.acc-item[data-trail="${outfit.trail}"]`)
+        ];
 
-        // Mane color
-        if (outfit.mane) {
-            const maneEl = this.maneOptions.querySelector(`[data-name="${outfit.mane}"]`);
-            if (maneEl) {
-                this.maneOptions.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
-                maneEl.classList.add('active');
-            }
-        }
-
-        // Accessory
-        if (outfit.accessory) {
-            const accEl = document.querySelector(`.acc-item[data-acc="${outfit.accessory}"]`);
-            if (accEl) {
-                document.querySelectorAll('.acc-item').forEach(i => i.classList.remove('active'));
-                accEl.classList.add('active');
-            }
-        }
-
-        // Trail
-        if (outfit.trail) {
-            const trailEl = document.querySelector(`.acc-item[data-trail="${outfit.trail}"]`);
-            if (trailEl) {
-                document.querySelectorAll('.acc-item').forEach(i => i.classList.remove('active'));
-                trailEl.classList.add('active');
-            }
-        }
+        options.forEach(option => {
+            if (!option || !option.parentElement) return;
+            Array.from(option.parentElement.children).forEach(sibling => sibling.classList.remove('active'));
+            option.classList.add('active');
+        });
     }
 
     /**
@@ -236,6 +199,8 @@ export class Customizer {
         if (!this.preview) return;
         if (this.profiles.saveActive()) {
             flashButton(event.target, '✨ Magic Saved! ✨', { durationMs: 2000 });
+        } else {
+            flashButton(event.target, 'Could not save', { durationMs: 2000 });
         }
     }
 }
