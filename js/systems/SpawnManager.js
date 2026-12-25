@@ -9,6 +9,7 @@ import { ItemSpawner } from './spawners/ItemSpawner.js';
 import { PlatformSpawner } from './spawners/PlatformSpawner.js';
 import { HazardSpawner } from './spawners/HazardSpawner.js';
 import { TrackSpawner } from './spawners/TrackSpawner.js';
+import { BonusSpawner } from './spawners/BonusSpawner.js';
 
 /**
  * SpawnManager - Centralized entity spawning coordinator.
@@ -30,7 +31,9 @@ export class SpawnManager {
             ['hazard', new HazardSpawner()],
             ['platform', new PlatformSpawner()],
             ['cloud', new CloudSpawner()],
-            ['item', new ItemSpawner()]
+            ['item', new ItemSpawner()],
+            // Fills a bonus room with star bits while LevelSystem.bonus is set
+            ['bonus', new BonusSpawner()]
         ]);
 
         logger.info('SpawnManager', 'Initialized with decomposed Spawner subsystems');

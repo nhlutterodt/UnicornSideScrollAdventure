@@ -187,11 +187,12 @@ export class LayoutEditor {
     /** Turn the procedural level currently previewed into editable custom segments. */
     bake() {
         const source = { ...this.layout, seed: this.layout.seed ?? this.previewSeed };
-        const { seed, segments } = bakeProceduralSegments(source, this.content, PREVIEW_DISTANCE);
+        const { seed, segments, weather } = bakeProceduralSegments(source, this.content, PREVIEW_DISTANCE);
         this._commit(l => {
             l.mode = 'custom';
             l.seed = seed;
             l.segments = segments;
+            l.weather = weather;
         });
     }
 

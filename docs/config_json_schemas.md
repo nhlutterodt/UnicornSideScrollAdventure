@@ -114,6 +114,8 @@ Defines game stages/levels with visual themes and physics modifiers.
 | `modifiers.timeScale` | number | ✅ | 0.1 - 2.0 | Time scale (1.0 = normal) |
 | `modifiers.friction` | number | ✅ | 0.0 - 2.0 | Friction multiplier |
 | `modifiers.bounciness` | number | ✅ | 0.0 - 1.0 | Surface bounciness |
+| `eligiblePatterns` | array | ❌ | pattern names | Patterns this stage may roll. Only list patterns the playability solver passes for this stage (enforced by `js/level/Campaign.test.js`) |
+| `weather` | array | ❌ | ids from `js/level/Weather.js` | Weather a procedural level may roll in this stage: `breeze`, `updraft`, `snow`, `rain`, `storm`, `fog` |
 
 **Validation Rules:**
 - At least one stage must be defined
@@ -265,6 +267,23 @@ Defines collectible items with their effects and spawn weights.
 - `duration` (number, required): Effect duration in seconds
 - `modifier` (object, required): World-level modifiers
   - `timeScale` (number, required): Time scale (0.5 = slow motion)
+
+#### Score Type (`type: "score"`)
+```json
+{
+  "id": "star_bit",
+  "type": "score",
+  "name": "Star Bit",
+  "icon": "✨",
+  "color": "#ffd700",
+  "value": 2,
+  "float": true,
+  "randomSpawn": false
+}
+```
+- `value` (number): Points added on pickup (emits `SCORE_BONUS`)
+- `float` (boolean, any item type): The item stays where it was placed instead of falling
+- `randomSpawn` (boolean, any item type): `false` keeps the item out of random item rolls; it only appears where a level names it by `itemId`
 
 #### Ability Type (`type: "ability"`)
 ```json
@@ -490,12 +509,12 @@ Unlike stages/items/abilities, this is a plain object with **no `version`/`lastM
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `type` | string | ✅ | One of `PLACEABLE_TYPES` in `js/level/LevelEntities.js`: `hazard` (stage-rolled), `platform`, `crumbling_platform`, `jump_pad`, `item`, or a concrete hazard (`obstacle`, `ice_spike`, `lava_geyser`, `neon_barrier`). |
+| `type` | string | ✅ | One of `PLACEABLE_TYPES` in `js/level/LevelEntities.js`: `hazard` (stage-rolled), `platform`, `crumbling_platform`, `jump_pad`, `item`, a concrete hazard (`obstacle`, `ice_spike`, `lava_geyser`, `neon_barrier`), `breakable` (destructible block) or `bonus_portal` (opens a bonus room; `dy` is the portal's bottom). |
 | `dx` | number | ✅ | X offset from the pattern's spawn base position. |
 | `dy` | number | ❌ | Y offset from ground level (default 0, negative is up). |
 | `width` | number | ❌ | Platforms and hazards; platforms default to `Config.PLATFORM_MIN_WIDTH`. |
 | `height` | number | ❌ | Platforms and hazards; platforms default to `Config.PLATFORM_HEIGHT`. |
-| `itemId` | string | ❌ | Items only; omitted or unknown = weighted random item. |
+| `itemId` | string | ❌ | Items only; omitted or unknown = weighted random item. `star_bit` places a floating score pickup. |
 
 The same placement format is used by custom level segments; see [level_design.md](level_design.md).
 

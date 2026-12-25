@@ -119,6 +119,8 @@ test.describe('level profiles', () => {
         const pageErrors = trackPageErrors(page);
 
         await page.goto('/level-customize.html');
+        // The studio attaches its listeners after its config has loaded; a click before that is lost
+        await page.waitForFunction(() => Boolean(window.levelStudio));
         await page.locator('.acc-item[data-bg="night"]').click();
         await page.locator('.layout-mode[data-mode="procedural"]').click();
         await page.locator('#seedInput').fill('rainbow');

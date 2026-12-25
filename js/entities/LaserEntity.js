@@ -65,8 +65,10 @@ export class LaserEntity extends VisualEntity {
                     obstacle.passed = true;
                     eventManager.emit('OBSTACLE_PASSED', { obstacle, reason: 'ability' });
                 }
-                obstacle.destroy();
-                
+                // Breakable blocks shatter (score + loot); other hazards just vanish
+                if (typeof obstacle.smash === 'function') obstacle.smash('laser');
+                else obstacle.destroy();
+
                 // Visual feedback on target via the EffectSystem/Particles
                 if (particles) {
                     particles.play('IMPACT_SPARK', { 

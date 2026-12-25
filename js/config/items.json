@@ -68,6 +68,16 @@
       "type": "ability",
       "abilityId": "roar",
       "weight": 30
+    },
+    {
+      "id": "star_bit",
+      "type": "score",
+      "name": "Star Bit",
+      "icon": "✨",
+      "color": "#ffd700",
+      "value": 2,
+      "float": true,
+      "randomSpawn": false
     }
   ]
 }

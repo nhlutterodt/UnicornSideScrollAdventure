@@ -9,13 +9,22 @@ import { Storage } from './Storage.js';
 import { LEVEL_PROFILE_KEYS, validateLevelData } from '../ProfileSchemas.js';
 import { loadActiveProfileData } from '../profiles/ProfileStore.js';
 import { createLevelRun } from '../level/LevelRun.js';
+import { buildCampaignLayout, campaignLevel } from '../level/Campaign.js';
+import { fixedSpeedAt } from '../level/Playability.js';
+import { applyWeather, weatherType } from '../level/Weather.js';
 
 function lerp(a, b, t) {
     return a + (b - a) * t;
 }
 
 export class LevelSystem {
-    constructor() {
+    /**
+     * @param {Object} [options]
+     * @param {number} [options.campaignLevel] - Play this curated level (1-based) instead of the active profile's layout
+     */
+    constructor(options = {}) {
+        // A campaign level pins the stage, the speed range and the track, and ends at a finish line.
+        this.campaign = campaignLevel(options.campaignLevel);
         this.distance = 0;
         this.level = 1;
         this.difficultyMultiplier = 1.0;
@@ -35,7 +44,14 @@ export class LevelSystem {
         this.rampDuration = 0;
 
         this.currentStage = null;
-        this.worldModifiers = { gravityMultiplier: 1.0, timeScale: 1.0, friction: 1.0, bounciness: 0 };
+        // baseModifiers come from the stage; worldModifiers = base + the current weather
+        this.baseModifiers = { gravityMultiplier: 1.0, timeScale: 1.0, friction: 1.0, bounciness: 0 };
+        this.worldModifiers = { ...this.baseModifiers };
+        this.weatherId = null;
+        // Bonus room ({ until }) and the hazard-free stretch that covers it and its exit
+        this.bonus = null;
+        this.hazardFreeUntil = 0;
+        this.finished = false;
         this.entityBudget = Config.COLLISION_SYSTEM.MAX_ENTITIES;
         this.stageSpawnRates = null;
         
@@ -46,6 +62,7 @@ export class LevelSystem {
         this.run = null;
         this.seedOverride = null;
         this._startRun();
+        if (this.campaign) this.gameSpeed = this._campaignSpeed();
 
         this.init();
     }
@@ -64,12 +81,23 @@ export class LevelSystem {
      * @private
      */
     _startRun() {
-        const layout = this.userCustomization?.layout || null;
+        const progression = Config.LEVEL_PROGRESSION;
+        const layout = this.campaign
+            ? buildCampaignLayout(this.campaign, Config.PATTERNS || {})
+            : this.userCustomization?.layout || null;
         this.run = createLevelRun(layout, {
             patterns: Config.PATTERNS || {},
             stages: Config.STAGES || [],
-            distancePerLevel: Config.LEVEL_PROGRESSION.DISTANCE_PER_LEVEL
-        }, this.seedOverride);
+            distancePerLevel: progression.DISTANCE_PER_LEVEL,
+            // What the generator's playability check assumes about speed (see level/Playability.js)
+            progression: {
+                initialSpeed: Config.INITIAL_GAME_SPEED,
+                maxSpeed: Config.MAX_GAME_SPEED,
+                distancePerLevel: progression.DISTANCE_PER_LEVEL,
+                speedPerLevel: progression.SPEED_INCREMENT_PER_LEVEL,
+                rampSeconds: progression.RAMP_DURATION_MS / 1000
+            }
+        }, this.campaign ? null : this.seedOverride);
         logger.info('LevelSystem', `Run started: ${this.run.mode} layout, seed ${this.run.seed}`);
         eventManager.emit('LEVEL_RUN_STARTED', this.getRunInfo());
     }
@@ -91,7 +119,9 @@ export class LevelSystem {
         return {
             mode: this.run?.mode || 'endless',
             seed: this.run?.seed ?? null,
-            trackActive: this._isTrackActive()
+            trackActive: this._isTrackActive(),
+            campaign: this.campaign ? { number: this.campaign.number, id: this.campaign.id, name: this.campaign.name } : null,
+            finishAt: this.run?.finishAt ?? null
         };
     }
 
@@ -142,14 +172,78 @@ export class LevelSystem {
         const deltaDist = speed * dt;
         this.distance += deltaDist;
 
-        const { DISTANCE_PER_LEVEL } = Config.LEVEL_PROGRESSION;
+        if (this.campaign) {
+            // Curated levels set their own pace: no level-ups, no stage changes
+            this.gameSpeed = this._campaignSpeed();
+        } else {
+            const { DISTANCE_PER_LEVEL } = Config.LEVEL_PROGRESSION;
 
-        const newLevel = Math.floor(this.distance / DISTANCE_PER_LEVEL) + 1;
-        if (newLevel > this.level) {
-            this.levelUp(newLevel);
+            const newLevel = Math.floor(this.distance / DISTANCE_PER_LEVEL) + 1;
+            if (newLevel > this.level) {
+                this.levelUp(newLevel);
+            }
+
+            this._updateRamp(dt);
         }
 
-        this._updateRamp(dt);
+        this._updateWeather();
+        this._updateBonusRoom();
+        this._checkFinish();
+    }
+
+    /** Speed of the campaign level at the current distance (same function the level QA uses). @private */
+    _campaignSpeed() {
+        const [start, end] = this.campaign.speed;
+        return fixedSpeedAt({ start, end }, this.run?.finishAt || 0, this.distance) * this.difficultyPreset.speedMultiplier;
+    }
+
+    /** Applies the weather front the player is in to the world modifiers. @private */
+    _updateWeather() {
+        const id = (this.run?.weatherAt ? this.run.weatherAt(this.distance) : null) || null;
+        if (id === this.weatherId) return;
+        this.weatherId = id;
+        this._applyModifiers();
+        const type = weatherType(id);
+        eventManager.emit('WEATHER_CHANGED', { id, name: type.name, icon: type.icon, hint: type.hint });
+    }
+
+    /** worldModifiers = stage modifiers + current weather. @private */
+    _applyModifiers() {
+        this.worldModifiers = applyWeather(this.baseModifiers, this.weatherId);
+    }
+
+    /**
+     * Opens a bonus room: a hazard-free stretch the BonusSpawner fills with
+     * star bits. Entering a portal while in a room extends it.
+     */
+    enterBonusRoom() {
+        const rules = Config.BONUS_ROOM;
+        this.bonus = { until: this.distance + rules.LENGTH };
+        this.hazardFreeUntil = this.bonus.until + rules.EXIT_CLEARANCE;
+        logger.game(VerbosityLevel.LOW, 'LevelSystem', '✨ Bonus room opened', { until: Math.round(this.bonus.until) });
+        eventManager.emit('BONUS_ROOM_STARTED', { until: this.bonus.until, length: rules.LENGTH });
+    }
+
+    /** @private */
+    _updateBonusRoom() {
+        if (!this.bonus || this.distance < this.bonus.until) return;
+        this.bonus = null;
+        eventManager.emit('BONUS_ROOM_ENDED', {});
+    }
+
+    /** How far through a level with a finish line the player is (0..1), or null. */
+    getProgress() {
+        const finishAt = this.run?.finishAt;
+        return finishAt ? Math.min(1, this.distance / finishAt) : null;
+    }
+
+    /** Announces the finish line once. @private */
+    _checkFinish() {
+        const finishAt = this.run?.finishAt;
+        if (!finishAt || this.finished || this.distance < finishAt) return;
+        this.finished = true;
+        logger.game(VerbosityLevel.LOW, 'LevelSystem', '🏁 Finish line reached');
+        eventManager.emit('LEVEL_FINISHED', { ...this.getRunInfo(), distance: this.distance });
     }
 
     /**
@@ -226,12 +320,14 @@ export class LevelSystem {
     }
 
     updateStage() {
-        // Find the stage that matches current level
-        let stage = [...Config.STAGES].reverse().find(s => this.level >= s.levelStart);
+        // Find the stage that matches current level (a campaign level names its stage)
+        let stage = this.campaign
+            ? Config.STAGES.find(s => s.name === this.campaign.stage) || Config.STAGES[0]
+            : [...Config.STAGES].reverse().find(s => this.level >= s.levelStart);
         
         if (stage && stage !== this.currentStage) {
             // Apply User Customization as overrides if we are in the "Start Stage" (Level 1)
-            if (this.level === 1 && this.userCustomization) {
+            if (this.level === 1 && this.userCustomization && !this.campaign) {
                 stage = this._applyUserAbstractions(stage);
             }
 
@@ -240,13 +336,14 @@ export class LevelSystem {
                 ? stage.entityBudget
                 : Config.COLLISION_SYSTEM.MAX_ENTITIES;
             this.stageSpawnRates = stage.spawnRates || null;
-            this.worldModifiers = { 
-                gravityMultiplier: 1.0, 
-                timeScale: 1.0, 
-                friction: 1.0, 
+            this.baseModifiers = {
+                gravityMultiplier: 1.0,
+                timeScale: 1.0,
+                friction: 1.0,
                 bounciness: 0,
-                ...stage.modifiers 
+                ...stage.modifiers
             };
+            this._applyModifiers();
             
             logger.info('LevelSystem', `Stage Changed: ${stage.name}`);
             eventManager.emit('STAGE_CHANGED', stage);
@@ -284,8 +381,9 @@ export class LevelSystem {
             entityBudget: this.entityBudget,
             // While a level track is playing it owns hazards and platforms;
             // classic random spawners only run in endless mode or after a
-            // custom level ends with afterEnd: 'endless'.
-            classicHazards: !trackActive,
+            // custom level ends with afterEnd: 'endless'. A bonus room keeps
+            // hazards away until its exit runway has passed.
+            classicHazards: !trackActive && this.distance >= this.hazardFreeUntil,
             classicPlatforms: !trackActive
         };
     }
@@ -339,6 +437,18 @@ export class LevelSystem {
         // Reload user config in case they changed it in the lab
         this.userCustomization = this._loadActiveLevelConfig();
         this._startRun();
+        if (this.campaign) this.gameSpeed = this._campaignSpeed();
         this.updateStage();
+
+        // Weather, bonus room and finish line belong to the run that just ended
+        this.finished = false;
+        this.hazardFreeUntil = 0;
+        if (this.bonus) {
+            this.bonus = null;
+            eventManager.emit('BONUS_ROOM_ENDED', {});
+        }
+        this.weatherId = null;
+        this._applyModifiers();
+        eventManager.emit('WEATHER_CHANGED', { id: null, name: '', icon: '', hint: '' });
     }
 }

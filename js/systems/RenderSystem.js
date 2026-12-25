@@ -53,6 +53,10 @@ export class RenderSystem {
         this._renderOrder = [];
         this._lastRegistryVersion = -1;
 
+        // Optional top layer drawn over the world, e.g. WeatherSystem:
+        // { draw(ctx, logicalWidth, logicalHeight, gameSpeed) }
+        this.overlay = null;
+
         logger.info('RenderSystem', 'Initialized');
     }
 
@@ -110,6 +114,11 @@ export class RenderSystem {
 
         // Environment Front (e.g., flowers, foreground)
         this._drawEnvironment(gameSpeed);
+
+        // Weather and bonus-room glow sit on top of the world
+        if (this.overlay) {
+            this.overlay.draw(this.ctx, this.viewport.logicalWidth || 800, this.logicalHeight, gameSpeed);
+        }
 
         // 6. Restore canvas state
         this.ctx.restore();

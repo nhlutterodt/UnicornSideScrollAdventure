@@ -1,5 +1,6 @@
 import { normalizeSeed } from './SeededRandom.js';
 import { normalizePlacements } from './LevelEntities.js';
+import { validateFronts } from './Weather.js';
 
 /**
  * level/LevelLayout.js
@@ -11,6 +12,10 @@ import { normalizePlacements } from './LevelEntities.js';
  *   endless    - the classic timer-driven random spawners (seeded when `seed` is set)
  *   procedural - LevelGenerator builds segments from `seed` + `generator` settings
  *   custom     - hand-authored `segments`; `afterEnd` decides what follows them
+ *
+ * Optional layers on the layout itself:
+ *   weather  - fronts `{ at, length, type }` (see Weather.js)
+ *   finishAt - world distance of the finish line; reaching it beats the level
  *
  * Segment (custom levels, and the generator's output):
  *   { at, chunk }      - place a named pattern from patterns.json at world distance `at`
@@ -36,7 +41,13 @@ export const GENERATOR_FIELDS = Object.freeze({
     rampDistance: { default: 30000, min: 1000, max: 500000 },
     patternChance: { default: 0.35, min: 0, max: 1 },
     platformChance: { default: 0.3, min: 0, max: 1 },
-    itemChance: { default: 0.25, min: 0, max: 1 }
+    itemChance: { default: 0.25, min: 0, max: 1 },
+    // Layer knobs: breakable blocks instead of a hazard, star trails over a
+    // jump, a bonus-room portal above a platform, and weather fronts.
+    breakableChance: { default: 0.18, min: 0, max: 1 },
+    starChance: { default: 0.45, min: 0, max: 1 },
+    bonusChance: { default: 0.2, min: 0, max: 1 },
+    weatherChance: { default: 0.6, min: 0, max: 1 }
 });
 
 export const GENERATOR_DEFAULTS = Object.freeze(
@@ -49,7 +60,9 @@ export const LAYOUT_DEFAULTS = Object.freeze({
     generator: GENERATOR_DEFAULTS,
     patternPool: Object.freeze([]),
     segments: Object.freeze([]),
-    afterEnd: 'endless'
+    afterEnd: 'endless',
+    weather: Object.freeze([]),
+    finishAt: null
 });
 
 /** A mutable deep copy of the defaults. */
@@ -60,7 +73,9 @@ export function createDefaultLayout() {
         generator: { ...GENERATOR_DEFAULTS },
         patternPool: [],
         segments: [],
-        afterEnd: LAYOUT_DEFAULTS.afterEnd
+        afterEnd: LAYOUT_DEFAULTS.afterEnd,
+        weather: [],
+        finishAt: null
     };
 }
 
@@ -194,6 +209,15 @@ export function validateLayout(raw, options = {}) {
     if (raw.afterEnd !== undefined) {
         if (AFTER_END_MODES.includes(raw.afterEnd)) data.afterEnd = raw.afterEnd;
         else errors.push(`layout.afterEnd "${raw.afterEnd}" invalid, using "${data.afterEnd}"`);
+    }
+
+    // Weather fronts of an authored level (procedural levels roll their own).
+    data.weather = validateFronts(raw.weather, errors);
+
+    // Finish line: reaching this distance completes the level.
+    if (raw.finishAt !== undefined && raw.finishAt !== null) {
+        if (Number.isFinite(raw.finishAt) && raw.finishAt > 0) data.finishAt = Math.round(raw.finishAt);
+        else errors.push('layout.finishAt must be a positive number, ignoring it');
     }
 
     if (data.mode === 'custom' && data.segments.length === 0) {

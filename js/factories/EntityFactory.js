@@ -8,6 +8,9 @@ import { CrumblingPlatform } from '../entities/CrumblingPlatform.js';
 import { JumpPad } from '../entities/JumpPad.js';
 import { Cloud } from '../entities/Cloud.js';
 import { Item } from '../entities/Item.js';
+import { Breakable } from '../entities/Breakable.js';
+import { BonusPortal } from '../entities/BonusPortal.js';
+import { FinishGate } from '../entities/FinishGate.js';
 import { logger } from '../utils/Logger.js';
 
 /**
@@ -28,8 +31,11 @@ class EntityFactory {
         this.register('jump_pad', JumpPad);
         this.register('cloud', Cloud);
         this.register('item', Item);
+        this.register('breakable', Breakable);
+        this.register('bonus_portal', BonusPortal);
+        this.register('finish_gate', FinishGate);
 
-        logger.info('EntityFactory', 'Initialized with 9 entity mappings');
+        logger.info('EntityFactory', `Initialized with ${this.registry.size} entity mappings`);
     }
 
     /**

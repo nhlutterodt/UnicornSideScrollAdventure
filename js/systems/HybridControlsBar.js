@@ -179,7 +179,7 @@ export class HybridControlsBar {
             return;
         }
 
-        if (actionId === 'retryGame' && this.onRetry) {
+        if ((actionId === 'retryGame' || actionId === 'replayLevel') && this.onRetry) {
             this.onRetry();
             return;
         }
@@ -197,7 +197,7 @@ export class HybridControlsBar {
             return typeof this.onStart === 'function';
         }
 
-        if (action.id === 'retryGame') {
+        if (action.id === 'retryGame' || action.id === 'replayLevel') {
             return typeof this.onRetry === 'function';
         }
 

@@ -49,14 +49,17 @@ export function resolveItem(itemId, rng = systemRandom, items = Config.ITEMS) {
         const named = list.find(i => i.id === itemId);
         if (named) return named;
     }
+    // Items marked `randomSpawn: false` (star bits) only appear where a level names them
+    const pool = list.filter(i => i.randomSpawn !== false);
+    if (pool.length === 0) return null;
     const weightOf = (i) => (Number.isFinite(i.weight) && i.weight > 0 ? i.weight : 10);
-    const total = list.reduce((sum, i) => sum + weightOf(i), 0);
+    const total = pool.reduce((sum, i) => sum + weightOf(i), 0);
     let roll = rng.next() * total;
-    for (const item of list) {
+    for (const item of pool) {
         if (roll < weightOf(item)) return item;
         roll -= weightOf(item);
     }
-    return list[0];
+    return pool[0];
 }
 
 /**
@@ -95,6 +98,9 @@ export function placeEntities(entities, options) {
         } else if (type === 'jump_pad') {
             factory.create('jump_pad', x, y);
             if (onSpawn) onSpawn('jump_pad', x, y, `${reasonPrefix}_jump_pad`);
+        } else if (type === 'bonus_portal') {
+            factory.create('bonus_portal', x, y);
+            if (onSpawn) onSpawn('bonus_portal', x, y, `${reasonPrefix}_bonus`);
         } else if (type === 'item') {
             const itemData = resolveItem(ent.itemId, rng);
             if (!itemData) continue;
@@ -102,7 +108,7 @@ export function placeEntities(entities, options) {
             factory.create('item', x, y, { ...itemData });
             if (onSpawn) onSpawn('item', x, y, `${reasonPrefix}_item`);
         } else {
-            // A concrete hazard (obstacle, ice_spike, lava_geyser, neon_barrier).
+            // A concrete hazard (obstacle, ice_spike, lava_geyser, neon_barrier) or a breakable block.
             // Obstacles roll their own size when none is given; roll it here from
             // the run's stream instead so a seed reproduces collision geometry.
             let { width = null, height = null } = ent;

@@ -74,8 +74,9 @@ export class TrackPreview {
                 points: `${x},${GROUND_Y} ${x + width / 2},${GROUND_Y - h} ${x + width},${GROUND_Y}`,
                 class: ent.type === GENERIC_HAZARD ? 'track-hazard' : 'track-hazard track-hazard-fixed'
             }));
-        } else if (ent.type === 'item') {
-            this.root.appendChild(svg('circle', { cx: x, cy: y, r: 3, class: 'track-item' }));
+        } else if (ent.type === 'item' || ent.type === 'bonus_portal') {
+            // Pickups in gold; a bonus-room portal is the bigger dot
+            this.root.appendChild(svg('circle', { cx: x, cy: y, r: ent.type === 'item' ? 3 : 5, class: 'track-item' }));
         } else if (ent.type === 'jump_pad') {
             this.root.appendChild(svg('rect', { x, y: GROUND_Y - 3, width, height: 3, class: 'track-jump-pad' }));
         }

@@ -26,6 +26,10 @@ import { ThemeManager } from './systems/ThemeManager.js';
 import { EnvironmentInitializer } from './utils/EnvironmentInitializer.js';
 import { LogOverlay } from './systems/LogOverlay.js';
 import { Storage } from './systems/Storage.js';
+import { WeatherSystem } from './systems/WeatherSystem.js';
+import { DestructionSystem } from './systems/DestructionSystem.js';
+import { LevelHud } from './systems/LevelHud.js';
+import { CampaignProgress } from './systems/CampaignProgress.js';
 
 /**
  * GAME.js
@@ -38,7 +42,11 @@ import { Storage } from './systems/Storage.js';
 const LOGICAL_HEIGHT = 600;
 
 export class Game {
-    constructor() {
+    /**
+     * @param {Object} [options]
+     * @param {number} [options.campaignLevel] - Curated level to play (1-based); omit for the active level profile
+     */
+    constructor(options = {}) {
         try {
             logger.info('Game', 'Initializing game engine...');
 
@@ -70,13 +78,17 @@ export class Game {
         this.feedback = new FeedbackSystem(Config.FEEDBACK);
         this.effects = new EffectSystem(this.particles, this.feedback);
         this.abilities = new AbilityManager(this);
-        this.level = new LevelSystem();
+        this.level = new LevelSystem({ campaignLevel: options.campaignLevel });
+        this.weather = new WeatherSystem();
+        this.destruction = new DestructionSystem(this.particles);
         this.scoreManager = new ScoreManager();
         this.viewport = new ViewportManager(this.canvas, this.container, LOGICAL_HEIGHT);
         this.playerFactory = new PlayerFactory();
         this.spawnManager = new SpawnManager();
         this.ui = new UIManager();
+        this.levelHud = new LevelHud(this.level.campaign);
         this.renderer = new RenderSystem(this.canvas, this.ctx, this.viewport, this.level, LOGICAL_HEIGHT);
+        this.renderer.overlay = this.weather;
         this.inputHandler = new GameInputHandler(this.input, this.state);
         this.controlsBar = new HybridControlsBar({
             host: Dom.get('gameControlsHost'),
@@ -111,6 +123,12 @@ export class Game {
         eventManager.on('OBSTACLE_PASSED', () => {
             this.scoreManager.addPoints(1);
         });
+        // Star bits, smashed blocks and other bonuses
+        eventManager.on('SCORE_BONUS', (event) => {
+            if (this.state.current === 'PLAYING') this.scoreManager.addPoints(event?.points || 1);
+        });
+        eventManager.on('BONUS_PORTAL_ENTERED', () => this.level.enterBonusRoom());
+        eventManager.on('LEVEL_FINISHED', () => this.levelComplete());
         eventManager.on('LEVEL_UP', ({ level }) => logger.info('Game', `Level ${level} reached`));
         eventManager.on('ABILITY_APPLIED', () => {
             this.ui.updateAbilityInventory();
@@ -174,6 +192,10 @@ export class Game {
         // Clear spawners and all entities
         this.spawnManager.reset();
         this.abilities.reset();
+        this.weather.reset();
+        this.destruction.reset();
+        this.levelHud.clearBanner();
+        this.levelHud.setProgress(this.level ? this.level.getProgress() : null);
         engineRegistry.clear();
         
         logger.debug('Game', 'Registry cleared, creating new player...');
@@ -220,7 +242,39 @@ export class Game {
         });
     }
 
+    /**
+     * The finish line of a level was reached: record campaign progress and
+     * show the level-complete screen.
+     */
+    levelComplete() {
+        if (this.state.current !== 'PLAYING') return;
+        this.state.setState('LEVEL_COMPLETE');
+        this.controlsBar.sync();
+
+        const scoreData = this.scoreManager.finalize();
+        if (scoreData.isHighScore) this.updateHighScoreUI();
+
+        const campaign = this.level.campaign;
+        const record = campaign
+            ? CampaignProgress.complete(campaign.number, scoreData.score)
+            : { saved: true, bestScore: scoreData.score };
+        this.levelHud.setProgress(1);
+        this.levelHud.showComplete({ score: scoreData.score, bestScore: record.bestScore, saved: record.saved });
+
+        logger.game(VerbosityLevel.LOW, 'Game', '🏁 LEVEL COMPLETE', {
+            level: campaign ? campaign.number : 'custom',
+            score: scoreData.score
+        });
+        eventManager.emit('LEVEL_COMPLETED', {
+            campaign: campaign ? campaign.number : null,
+            score: scoreData.score,
+            saved: record.saved
+        });
+    }
+
     gameOver() {
+        // A hit on the same frame as the finish line does not undo the win
+        if (this.state.current === 'LEVEL_COMPLETE') return;
         logger.game(VerbosityLevel.LOW, 'Game', '💀 GAME OVER', {
             finalScore: this.scoreManager.getScore(),
             finalLevel: this.level.level,
@@ -270,6 +324,7 @@ export class Game {
         // Decays independently of state/hit-stop so a death-impact shake can still
         // play out as the screen cuts to GAMEOVER, rather than freezing mid-shake.
         this.feedback.update(dt);
+        this.weather.update(dt);
         this.controlsBar.sync();
 
         if (this.state.current !== 'PLAYING') return;
@@ -283,7 +338,10 @@ export class Game {
         this.level.update(gameplayDt);
         this.abilities.update(gameplayDt);
         this.ui.updateActiveEffects(this.abilities.getActiveEffects(this.player));
+        this.levelHud.setProgress(this.level.getProgress());
         this.gameSpeed = this.level.gameSpeed;
+        // Crossing the finish line ends the frame: nothing after it may hurt the player
+        if (this.state.current !== 'PLAYING') return;
 
         const context = {
             config: Config,
